@@ -20,6 +20,7 @@ import type { PlanId } from "#lib/config/plans.js";
 import { t } from "#lib/i18n/index.svelte.js";
 import { DEFAULT_TIMEZONE } from "#lib/types/database.js";
 import { startCheckout } from "#lib/utils/checkout.js";
+import { asRecord } from "#lib/utils/helpers.js";
 
 type Step = 1 | 2 | 3;
 
@@ -50,7 +51,9 @@ const STEPS = [
 	{ number: 1, title: t("onboarding.step1Title"), description: t("onboarding.step1Desc") },
 	{ number: 2, title: t("onboarding.step2Title"), description: t("onboarding.step2Desc") },
 	{ number: 3, title: t("onboarding.step3Title"), description: t("onboarding.step3Desc") },
-];
+] as const;
+
+const currentStepMeta = $derived(STEPS[currentStep - 1] ?? STEPS[0]);
 
 function nextStep(): void {
 	if (currentStep === 1 && !tenantName) {
@@ -61,11 +64,13 @@ function nextStep(): void {
 		toast.error(t("onboarding.enterFacilityName"));
 		return;
 	}
-	if (currentStep < 3) currentStep = (currentStep + 1) as 1 | 2 | 3;
+	if (currentStep === 1) currentStep = 2;
+	else if (currentStep === 2) currentStep = 3;
 }
 
 function prevStep(): void {
-	if (currentStep > 1) currentStep = (currentStep - 1) as 1 | 2 | 3;
+	if (currentStep === 3) currentStep = 2;
+	else if (currentStep === 2) currentStep = 1;
 }
 
 function payload() {
@@ -81,31 +86,28 @@ function payload() {
 	};
 }
 
-async function completeOnboarding(): Promise<{ tenantId: string }> {
+async function completeOnboarding(): Promise<void> {
 	const res = await fetch("/api/onboarding/complete", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(payload()),
 	});
-	const result = await res.json();
-	if (!res.ok) throw new Error(result.error);
-	return result;
+	const result: unknown = await res.json();
+	if (!res.ok) {
+		const error = asRecord(result)?.["error"];
+		throw new Error(typeof error === "string" ? error : t("common.error"));
+	}
 }
 
 async function handlePlanSelect(planId: PlanId): Promise<void> {
 	selectedPlan = planId;
 	const plan = data.plans.find((p: { id: PlanId }) => p.id === planId);
-	if (!(plan && data.user)) return;
+	if (!plan) return;
 
 	loading = true;
 	try {
-		const { tenantId } = await completeOnboarding();
-		window.location.href = await startCheckout({
-			planId: plan.id,
-			userId: data.user.id,
-			email: data.user.email,
-			tenantId,
-		});
+		await completeOnboarding();
+		window.location.href = await startCheckout(plan.id);
 	} catch (err) {
 		toast.error(err instanceof Error ? err.message : t("common.error"));
 		loading = false;
@@ -159,7 +161,7 @@ async function skipPaymentForNow(): Promise<void> {
 				</div>
 
 				<Card>
-					<CardHeader><CardTitle>{STEPS[currentStep - 1].title}</CardTitle><CardDescription>{STEPS[currentStep - 1].description}</CardDescription></CardHeader>
+					<CardHeader><CardTitle>{currentStepMeta.title}</CardTitle><CardDescription>{currentStepMeta.description}</CardDescription></CardHeader>
 					<CardContent>
 						{#if currentStep === 1}
 							<div class="space-y-2">
@@ -186,7 +188,7 @@ async function skipPaymentForNow(): Promise<void> {
 								<div class="space-y-2">
 									<Label>{t("onboarding.timezone")}</Label>
 									<Select value={timezone} onValueChange={(v) => timezone = v || DEFAULT_TIMEZONE}>
-										<SelectTrigger selected={TIMEZONES.find((tz) => tz.value === timezone)?.label} />
+										<SelectTrigger selected={TIMEZONES.find((tz) => tz.value === timezone)?.label ?? ""} />
 										<SelectContent>{#each TIMEZONES as tz (tz.value)}<SelectItem value={tz.value}>{tz.label}</SelectItem>{/each}</SelectContent>
 									</Select>
 								</div>

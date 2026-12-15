@@ -83,6 +83,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 			const slug = await uniqueSlug(tx, slugify(tenant.slug ?? tenant.name));
 
 			const [tenantRow] = await tx.insert(tenants).values({ name: tenant.name, slug }).returning();
+			if (!tenantRow) throw new Error("Tenant insert returned no row");
 
 			await tx.insert(facilities).values({
 				tenantId: tenantRow.id,

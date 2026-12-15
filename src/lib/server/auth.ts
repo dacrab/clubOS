@@ -5,8 +5,9 @@ import { registerSessions } from "#lib/db/schema/register-sessions.js";
 import { subscriptions } from "#lib/db/schema/subscriptions.js";
 import { tenants } from "#lib/db/schema/tenants.js";
 import { users } from "#lib/db/schema/users.js";
+import { parseTenantSettings } from "#lib/schemas.js";
 import { resolveFacilityIds } from "#lib/server/scope.js";
-import type { MemberRole } from "#lib/types/database.js";
+import { MEMBER_ROLES } from "#lib/types/database.js";
 
 export const EMPTY_CTX: App.UserContext = {
 	membership: null,
@@ -50,8 +51,7 @@ export async function resolveUserContext(userId: string): Promise<App.UserContex
 				.limit(1)
 		: [];
 
-	const VALID_ROLES: readonly MemberRole[] = ["owner", "admin", "manager", "staff"];
-	const role = VALID_ROLES.includes(memRow.role) ? memRow.role : "staff";
+	const role = MEMBER_ROLES.includes(memRow.role) ? memRow.role : "staff";
 
 	return {
 		membership: {
@@ -60,7 +60,7 @@ export async function resolveUserContext(userId: string): Promise<App.UserContex
 			facilityId: memRow.facilityId,
 		},
 		profile: memRow.fullName ? { fullName: memRow.fullName } : null,
-		tenant: memRow.tenant ? { settings: memRow.tenant.settings } : null,
+		tenant: memRow.tenant ? { settings: parseTenantSettings(memRow.tenant.settings) } : null,
 		subscription: memRow.subscription,
 		activeSession: activeSessions[0] ?? null,
 	};

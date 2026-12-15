@@ -9,7 +9,7 @@ const { currentCurrencySymbol, fmtCurrency, fmtDate, formatDateTimeLocal } = awa
 	"./format"
 );
 
-process.env.TZ = "UTC";
+process.env["TZ"] = "UTC";
 
 const d = new Date("2024-03-15T13:45:00Z");
 

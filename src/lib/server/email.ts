@@ -6,25 +6,18 @@ import { DEFAULT_TIMEZONE } from "#lib/types/database.js";
 import { escapeHtml } from "#lib/utils/html.js";
 import { EMAIL_FROM, RESEND_API_KEY } from "$app/env/private";
 
-const FROM = EMAIL_FROM ?? "ClubOS <bookings@clubos.app>";
+const FROM = EMAIL_FROM || "ClubOS <bookings@clubos.app>";
 
-function jsonResponse(body: Record<string, unknown>, status = 200): Response {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: { "content-type": "application/json" },
-	});
-}
-
-export function canSendEmail(): boolean {
+function canSendEmail(): boolean {
 	return !!RESEND_API_KEY;
 }
 
-export function requireEmailKey(): string {
+function requireEmailKey(): string {
 	if (!RESEND_API_KEY) throw new Error("Missing RESEND_API_KEY env var — emails are disabled");
 	return RESEND_API_KEY;
 }
 
-export async function sendEmail(to: string, subject: string, html: string): Promise<void> {
+async function sendEmail(to: string, subject: string, html: string): Promise<void> {
 	const apiKey = requireEmailKey();
 	const res = await fetch("https://api.resend.com/emails", {
 		method: "POST",
@@ -86,16 +79,16 @@ export async function sendBookingEmail(
 	ctaLabel: string,
 ): Promise<Response> {
 	if (!canSendEmail()) {
-		return jsonResponse({ sent: false, reason: "RESEND_API_KEY not configured" });
+		return Response.json({ sent: false, reason: "RESEND_API_KEY not configured" });
 	}
 
 	const db = getDb();
 	const rows = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
 	const booking = rows[0];
-	if (!booking) return jsonResponse({ sent: false, reason: "Booking not found" }, 404);
+	if (!booking) return Response.json({ sent: false, reason: "Booking not found" }, { status: 404 });
 
 	if (!booking.customerEmail) {
-		return jsonResponse({ sent: false, reason: "No customer email on booking" });
+		return Response.json({ sent: false, reason: "No customer email on booking" });
 	}
 
 	const manageUrl = `${origin}/booking/${booking.id}/manage?token=${generateBookingToken(booking.id)}`;
@@ -117,5 +110,5 @@ export async function sendBookingEmail(
 		),
 	);
 
-	return jsonResponse({ sent: true });
+	return Response.json({ sent: true });
 }

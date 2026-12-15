@@ -1,10 +1,10 @@
 import { fail } from "@sveltejs/kit";
 import { and, eq } from "drizzle-orm";
-import { DEFAULT_SETTINGS, mergeSettings, type TenantSettings } from "#lib/config/settings.js";
+import { DEFAULT_SETTINGS, mergeSettings } from "#lib/config/settings.js";
 import { getDb } from "#lib/db/client.js";
 import { memberships } from "#lib/db/schema/memberships.js";
 import { tenants } from "#lib/db/schema/tenants.js";
-import { TenantSettingsSchema } from "#lib/schemas.js";
+import { parseTenantSettings, TenantSettingsSchema } from "#lib/schemas.js";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ parent }) => {
@@ -22,10 +22,9 @@ export const load: PageServerLoad = async ({ parent }) => {
 		.limit(1);
 
 	const tenant = rows[0];
-	const partialSettings: Partial<TenantSettings> = tenant?.settings ?? {};
 
 	return {
-		settings: mergeSettings(partialSettings),
+		settings: mergeSettings(parseTenantSettings(tenant?.settings ?? {})),
 		tenantId: user.tenantId,
 	};
 };
@@ -64,8 +63,8 @@ export const actions: Actions = {
 				.where(eq(tenants.id, tenantId))
 				.limit(1);
 
-			const merged: Partial<TenantSettings> = {
-				...(existing?.settings ?? {}),
+			const merged = {
+				...parseTenantSettings(existing?.settings ?? {}),
 				...validated.data,
 			};
 			await db.update(tenants).set({ settings: merged }).where(eq(tenants.id, tenantId));

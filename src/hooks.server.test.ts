@@ -17,16 +17,18 @@ vi.mock("#lib/server/auth.js", () => ({
 }));
 
 vi.mock("#lib/server/polar.js", () => ({
-	isActive: (sub: Record<string, unknown> | null) => sub?.status === "active",
+	isActive: (sub: Record<string, unknown> | null) => sub?.["status"] === "active",
 }));
 
 vi.mock("@sveltejs/kit/hooks", () => ({
 	sequence: (...handlers: Array<(e: unknown) => unknown>) => {
 		return async (event: unknown) => {
+			let result: unknown;
 			for (const h of handlers) {
-				const result = await h(event);
+				result = await h(event);
 				if (result instanceof Response) return result;
 			}
+			return result;
 		};
 	},
 }));

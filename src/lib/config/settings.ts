@@ -1,6 +1,27 @@
-export type DateFormat = "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD" | "DD.MM.YYYY" | "DD-MM-YYYY";
-export type TimeFormat = "24h" | "12h";
-export type CurrencyCode = "EUR" | "USD" | "GBP" | "CHF" | "PLN" | "CZK" | "SEK" | "NOK" | "DKK";
+export const DATE_FORMATS = [
+	"DD/MM/YYYY",
+	"MM/DD/YYYY",
+	"YYYY-MM-DD",
+	"DD.MM.YYYY",
+	"DD-MM-YYYY",
+] as const;
+export type DateFormat = (typeof DATE_FORMATS)[number];
+
+export const TIME_FORMATS = ["24h", "12h"] as const;
+export type TimeFormat = (typeof TIME_FORMATS)[number];
+
+export const CURRENCY_CODES = [
+	"EUR",
+	"USD",
+	"GBP",
+	"CHF",
+	"PLN",
+	"CZK",
+	"SEK",
+	"NOK",
+	"DKK",
+] as const;
+export type CurrencyCode = (typeof CURRENCY_CODES)[number];
 
 export interface TenantSettings {
 	currency_code: CurrencyCode;
@@ -33,7 +54,11 @@ export const mergeSettings = (s: Partial<TenantSettings> | null): TenantSettings
 	...(s ?? {}),
 });
 
-export const CURRENCY_OPTIONS = [
+export const CURRENCY_OPTIONS: readonly {
+	value: CurrencyCode;
+	labelKey: string;
+	symbol: string;
+}[] = [
 	{ value: "EUR", labelKey: "settings.currencies.EUR", symbol: "€" },
 	{ value: "USD", labelKey: "settings.currencies.USD", symbol: "$" },
 	{ value: "GBP", labelKey: "settings.currencies.GBP", symbol: "£" },
@@ -43,21 +68,21 @@ export const CURRENCY_OPTIONS = [
 	{ value: "SEK", labelKey: "settings.currencies.SEK", symbol: "kr" },
 	{ value: "NOK", labelKey: "settings.currencies.NOK", symbol: "kr" },
 	{ value: "DKK", labelKey: "settings.currencies.DKK", symbol: "kr" },
-] as const;
+];
 
 /** Display symbol for a currency code, falling back to the default currency. */
 export const currencySymbol = (code: string | undefined): string =>
 	CURRENCY_OPTIONS.find((c) => c.value === code)?.symbol ?? "€";
 
-export const DATE_FORMAT_OPTIONS = [
+export const DATE_FORMAT_OPTIONS: readonly { value: DateFormat; labelKey: string }[] = [
 	{ value: "DD/MM/YYYY", labelKey: "settings.dateFormats.DDMMYYYY" },
 	{ value: "MM/DD/YYYY", labelKey: "settings.dateFormats.MMDDYYYY" },
 	{ value: "YYYY-MM-DD", labelKey: "settings.dateFormats.YYYYMMDD" },
 	{ value: "DD.MM.YYYY", labelKey: "settings.dateFormats.DDMMYYYY_DOT" },
 	{ value: "DD-MM-YYYY", labelKey: "settings.dateFormats.DDMMYYYY_DASH" },
-] as const;
+];
 
-export const TIME_FORMAT_OPTIONS = [
+export const TIME_FORMAT_OPTIONS: readonly { value: TimeFormat; labelKey: string }[] = [
 	{ value: "24h", labelKey: "settings.timeFormats.24h" },
 	{ value: "12h", labelKey: "settings.timeFormats.12h" },
-] as const;
+];

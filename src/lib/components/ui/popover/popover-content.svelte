@@ -18,7 +18,7 @@ let { class: className, children, align = "center", sideOffset = 4 }: Props = $p
 		{align}
 		{sideOffset}
 		class={cn(
-			"popover-anim z-50 w-auto rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+			"popover-anim z-50 w-auto rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none",
 			className
 		)}
 	>

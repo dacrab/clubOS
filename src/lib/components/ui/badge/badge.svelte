@@ -13,9 +13,9 @@ const variants = {
 	outline: "text-foreground",
 } as const;
 
-export type BadgeVariant = keyof typeof variants;
+type BadgeVariant = keyof typeof variants;
 
-export function badgeVariants(opts: { variant?: BadgeVariant; class?: string } = {}) {
+function badgeVariants(opts: { variant?: BadgeVariant; class?: string } = {}) {
 	return cn(base, variants[opts.variant ?? "default"], opts.class);
 }
 </script>

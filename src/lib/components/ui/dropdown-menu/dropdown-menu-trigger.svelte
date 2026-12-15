@@ -1,13 +1,17 @@
 <script lang="ts">
 import { DropdownMenu as DropdownMenuPrimitive } from "bits-ui";
 import type { Snippet } from "svelte";
-import { buttonVariants } from "#lib/components/ui/button/button.svelte";
+import {
+	type ButtonSize,
+	type ButtonVariant,
+	buttonVariants,
+} from "#lib/components/ui/button/button.svelte";
 
 type Props = DropdownMenuPrimitive.TriggerProps & {
 	class?: string;
 	children?: Snippet;
-	variant?: "default" | "destructive" | "outline" | "secondary" | "ghost" | "link" | "success";
-	size?: "default" | "sm" | "lg" | "xl" | "icon" | "icon-sm";
+	variant?: ButtonVariant;
+	size?: ButtonSize;
 };
 
 let {

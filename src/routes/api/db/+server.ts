@@ -31,33 +31,16 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** A filter id must be a uuid: the column is uuid-typed, so a non-uuid string
  * would surface as a Postgres cast error instead of an invalid request. */
 function idFrom(filter: Record<string, unknown> | undefined): string | null {
-	const id = filter?.id;
+	const id = filter?.["id"];
 	return typeof id === "string" && UUID_RE.test(id) ? id : null;
 }
-
-const ACTION_ROLES: Record<DbAction, readonly MemberRole[]> = {
-	"products.insert": ["owner", "admin"],
-	"products.update": ["owner", "admin"],
-	"products.delete": ["owner", "admin"],
-	"products.search": ["owner", "admin", "manager", "staff"],
-	"categories.insert": ["owner", "admin"],
-	"categories.update": ["owner", "admin"],
-	"categories.delete": ["owner", "admin"],
-	"bookings.insert": ["owner", "admin", "manager"],
-	"bookings.update": ["owner", "admin", "manager"],
-	"bookings.delete": ["owner", "admin", "manager"],
-	"bookings.checkConflict": ["owner", "admin", "manager"],
-	"registerSessions.insert": ["owner", "admin", "manager", "staff"],
-	"registerSessions.close": ["owner", "admin", "manager", "staff"],
-	"orders.create": ["owner", "admin", "manager", "staff"],
-};
 
 type UserContext = Awaited<ReturnType<typeof resolveUserContext>>;
 
 type ActionContext = {
 	db: DbClient;
 	userId: string;
-	facilityId: string | null;
+	facilityId: string;
 	ctx: UserContext;
 	data: Record<string, unknown> | undefined;
 	filter: Record<string, unknown> | undefined;
@@ -67,7 +50,6 @@ const invalidRequest = () => Response.json({ error: "Invalid request" }, { statu
 
 // ── Products ──
 async function handleProductsInsert(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const parsed = ProductFormSchema.safeParse(a.data);
 	if (!parsed.success) return invalidRequest();
 	const [row] = await a.db
@@ -78,7 +60,6 @@ async function handleProductsInsert(a: ActionContext): Promise<Response> {
 }
 
 async function handleProductsUpdate(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const id = idFrom(a.filter);
 	if (!id) return invalidRequest();
 	const parsed = ProductFormSchema.safeParse(a.data);
@@ -93,7 +74,6 @@ async function handleProductsUpdate(a: ActionContext): Promise<Response> {
 }
 
 async function handleProductsDelete(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const id = idFrom(a.filter);
 	if (!id) return invalidRequest();
 	const [row] = await a.db
@@ -105,8 +85,7 @@ async function handleProductsDelete(a: ActionContext): Promise<Response> {
 }
 
 async function handleProductsSearch(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
-	const text = String(a.data?.searchText ?? "");
+	const text = String(a.data?.["searchText"] ?? "");
 	const rows = await a.db
 		.select()
 		.from(products)
@@ -123,7 +102,6 @@ async function handleProductsSearch(a: ActionContext): Promise<Response> {
 
 // ── Categories ──
 async function handleCategoriesInsert(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const parsed = CategoryFormSchema.safeParse(a.data);
 	if (!parsed.success) return invalidRequest();
 	const [row] = await a.db
@@ -134,7 +112,6 @@ async function handleCategoriesInsert(a: ActionContext): Promise<Response> {
 }
 
 async function handleCategoriesUpdate(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const id = idFrom(a.filter);
 	if (!id) return invalidRequest();
 	const parsed = CategoryFormSchema.safeParse(a.data);
@@ -149,7 +126,6 @@ async function handleCategoriesUpdate(a: ActionContext): Promise<Response> {
 }
 
 async function handleCategoriesDelete(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const id = idFrom(a.filter);
 	if (!id) return invalidRequest();
 	const [row] = await a.db
@@ -162,7 +138,6 @@ async function handleCategoriesDelete(a: ActionContext): Promise<Response> {
 
 // ── Bookings ──
 async function handleBookingsInsert(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const parsed = BookingFormSchema.safeParse(a.data);
 	if (!parsed.success) return invalidRequest();
 	// The DB enforces exclusivity via bookings_no_overlap (drizzle/0004);
@@ -196,7 +171,6 @@ async function handleBookingsInsert(a: ActionContext): Promise<Response> {
 }
 
 async function handleBookingsUpdate(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const id = idFrom(a.filter);
 	if (!id) return invalidRequest();
 	const parsed = BookingFormSchema.safeParse(a.data);
@@ -211,7 +185,6 @@ async function handleBookingsUpdate(a: ActionContext): Promise<Response> {
 }
 
 async function handleBookingsDelete(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const id = idFrom(a.filter);
 	if (!id) return invalidRequest();
 	const [row] = await a.db
@@ -223,7 +196,6 @@ async function handleBookingsDelete(a: ActionContext): Promise<Response> {
 }
 
 async function handleBookingsCheckConflict(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	// UI pre-check only; the hard guarantee is the bookings_no_overlap
 	// exclusion constraint (drizzle/0004), with the tx re-check in
 	// `bookings.insert` as defense-in-depth.
@@ -247,7 +219,6 @@ async function handleBookingsCheckConflict(a: ActionContext): Promise<Response> 
 
 // ── Register Sessions ──
 async function handleRegisterSessionsInsert(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const parsed = RegisterSessionOpenSchema.safeParse(a.data);
 	if (!parsed.success) return invalidRequest();
 	const [row] = await a.db
@@ -258,7 +229,6 @@ async function handleRegisterSessionsInsert(a: ActionContext): Promise<Response>
 }
 
 async function handleRegisterSessionsClose(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const closeFilter = RegisterSessionCloseFilterSchema.safeParse(a.filter);
 	if (!closeFilter.success) return invalidRequest();
 	const facilityId = a.facilityId;
@@ -307,7 +277,7 @@ type OrderLineItem = {
 async function resolveOrderLineItems(
 	db: DbClient,
 	facilityId: string,
-	items: { productId: string; quantity: number; isTreat?: boolean }[],
+	items: { productId: string; quantity: number; isTreat?: boolean | undefined }[],
 ): Promise<
 	| { ok: true; lineItems: OrderLineItem[]; productById: Map<string, OrderProduct> }
 	| { ok: false; response: Response }
@@ -351,7 +321,6 @@ async function resolveOrderLineItems(
 }
 
 async function handleOrdersCreate(a: ActionContext): Promise<Response> {
-	if (!a.facilityId) return forbidden();
 	const facilityId = a.facilityId;
 	const orderFilter = OrderCreateFilterSchema.safeParse(a.filter);
 	if (!orderFilter.success) return Response.json({ error: "No items" }, { status: 400 });
@@ -392,6 +361,7 @@ async function handleOrdersCreate(a: ActionContext): Promise<Response> {
 				createdBy: a.userId,
 			})
 			.returning();
+		if (!created) throw new Error("Order insert returned no row");
 
 		await tx.insert(orderItems).values(
 			lineItems.map((i) => ({
@@ -425,21 +395,28 @@ async function handleOrdersCreate(a: ActionContext): Promise<Response> {
 	return Response.json(order ?? null);
 }
 
-const ACTION_HANDLERS: Record<DbAction, (a: ActionContext) => Promise<Response>> = {
-	"products.insert": handleProductsInsert,
-	"products.update": handleProductsUpdate,
-	"products.delete": handleProductsDelete,
-	"products.search": handleProductsSearch,
-	"categories.insert": handleCategoriesInsert,
-	"categories.update": handleCategoriesUpdate,
-	"categories.delete": handleCategoriesDelete,
-	"bookings.insert": handleBookingsInsert,
-	"bookings.update": handleBookingsUpdate,
-	"bookings.delete": handleBookingsDelete,
-	"bookings.checkConflict": handleBookingsCheckConflict,
-	"registerSessions.insert": handleRegisterSessionsInsert,
-	"registerSessions.close": handleRegisterSessionsClose,
-	"orders.create": handleOrdersCreate,
+const STAFF_ROLES = ["owner", "admin", "manager", "staff"] as const;
+const ADMIN_ROLES = ["owner", "admin"] as const;
+const MANAGER_ROLES = ["owner", "admin", "manager"] as const;
+
+const ACTIONS: Record<
+	DbAction,
+	{ roles: readonly MemberRole[]; handle: (a: ActionContext) => Promise<Response> }
+> = {
+	"products.insert": { roles: ADMIN_ROLES, handle: handleProductsInsert },
+	"products.update": { roles: ADMIN_ROLES, handle: handleProductsUpdate },
+	"products.delete": { roles: ADMIN_ROLES, handle: handleProductsDelete },
+	"products.search": { roles: STAFF_ROLES, handle: handleProductsSearch },
+	"categories.insert": { roles: ADMIN_ROLES, handle: handleCategoriesInsert },
+	"categories.update": { roles: ADMIN_ROLES, handle: handleCategoriesUpdate },
+	"categories.delete": { roles: ADMIN_ROLES, handle: handleCategoriesDelete },
+	"bookings.insert": { roles: MANAGER_ROLES, handle: handleBookingsInsert },
+	"bookings.update": { roles: MANAGER_ROLES, handle: handleBookingsUpdate },
+	"bookings.delete": { roles: MANAGER_ROLES, handle: handleBookingsDelete },
+	"bookings.checkConflict": { roles: MANAGER_ROLES, handle: handleBookingsCheckConflict },
+	"registerSessions.insert": { roles: STAFF_ROLES, handle: handleRegisterSessionsInsert },
+	"registerSessions.close": { roles: STAFF_ROLES, handle: handleRegisterSessionsClose },
+	"orders.create": { roles: STAFF_ROLES, handle: handleOrdersCreate },
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -455,10 +432,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!parsed.success) return Response.json({ error: "Invalid request" }, { status: 400 });
 	const { action, data, filter } = parsed.data;
 
-	if (!ACTION_ROLES[action].includes(role)) return forbidden("Insufficient role");
+	const config = ACTIONS[action];
+	if (!config.roles.includes(role)) return forbidden("Insufficient role");
 
 	const db = getDb();
+	if (!facilityId) return forbidden();
 
-	const handler = ACTION_HANDLERS[action];
-	return handler({ db, userId, facilityId, ctx, data, filter });
+	return config.handle({ db, userId, facilityId, ctx, data, filter });
 };

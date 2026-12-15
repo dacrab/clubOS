@@ -1,16 +1,18 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/**/*.{svelte,ts}",
+    "src/app.html",
+    "src/hooks.{client,server}.ts",
+    "src/env.ts",
+    "src/routes/**/+{page,layout,error,server}.{svelte,ts}",
+    "src/**/*.test.ts",
     "scripts/**/*.ts"
   ],
   "project": [
-    "src/**/*.{ts,svelte}",
+    "src/**/*.{ts,svelte,css}",
     "scripts/**/*.ts"
   ],
-  "ignoreDependencies": [
-    "tailwindcss"
-  ],
+  "ignoreDependencies": [],
   "ignore": [],
   "paths": {
     "$app/*": [

@@ -9,18 +9,21 @@ import { asRecord } from "#lib/utils/helpers.js";
 
 const { data, form } = $props();
 
-function isBooking(v: unknown): v is Booking {
+type ManageBooking = Omit<Booking, "startsAt"> & { startsAt: Date | string };
+
+function isBooking(v: unknown): v is ManageBooking {
 	const b = asRecord(v);
 	if (!b) return false;
+	const startsAt = b["startsAt"];
 	return (
-		typeof b.id === "string" &&
-		typeof b.customerName === "string" &&
-		typeof b.startsAt === "string" &&
-		typeof b.status === "string"
+		typeof b["id"] === "string" &&
+		typeof b["customerName"] === "string" &&
+		(typeof startsAt === "string" || startsAt instanceof Date) &&
+		typeof b["status"] === "string"
 	);
 }
 
-type MaybeBooking = { ok: true; booking: Booking } | { ok: false };
+type MaybeBooking = { ok: true; booking: ManageBooking } | { ok: false };
 
 let booking = $derived<MaybeBooking>(
 	isBooking(data.booking) ? { ok: true, booking: data.booking } : { ok: false },

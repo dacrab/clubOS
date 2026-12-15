@@ -20,7 +20,7 @@ export async function handleBookingEmail(
 		return Response.json({ sent: false, reason: "Unable to send notification" });
 
 	// Configured ORIGIN wins; otherwise the request URL (never raw headers).
-	const origin = ORIGIN ?? new URL(request.url).origin;
+	const origin = ORIGIN || new URL(request.url).origin;
 
 	return sendBookingEmail(
 		parsed.data.id,

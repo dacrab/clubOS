@@ -1,6 +1,6 @@
 import { redirect } from "@sveltejs/kit";
 import { PLANS_META } from "#lib/config/plans.js";
-import { getCheckout, safeMeta, safeStr, toIso, upsertSubscription } from "#lib/server/polar.js";
+import { getCheckout, safeTenantId, toIso, upsertSubscription } from "#lib/server/polar.js";
 import type { RequestHandler } from "./$types";
 
 function isRedirect(err: unknown): err is { status: number; location: string } {
@@ -13,13 +13,10 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 
 	try {
 		const checkoutData = await getCheckout(checkoutId);
-		const customerId = safeStr(checkoutData.customer_id);
-		const subscriptionId = safeStr(checkoutData.subscription_id);
-		const metadata = safeMeta(checkoutData.customer_metadata);
-		const tenantId = metadata?.tenant_id ?? null;
-		const products = checkoutData.products;
-		const productId =
-			Array.isArray(products) && products.length > 0 ? safeStr(products[0]?.id) : null;
+		const customerId = checkoutData.customer_id ?? null;
+		const subscriptionId = checkoutData.subscription_id ?? null;
+		const tenantId = safeTenantId(checkoutData.customer_metadata);
+		const productId = checkoutData.products?.[0]?.id ?? null;
 
 		if (!(productId && tenantId && customerId && subscriptionId && locals.userId)) {
 			throw redirect(307, "/billing?error=missing_data");

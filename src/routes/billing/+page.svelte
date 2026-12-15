@@ -13,22 +13,13 @@ let loading = $state(false);
 let selectedPlan = $state<PlanId | null>(null);
 
 async function handleSelect(planId: PlanId) {
-	if (!(data.user?.id && data.user?.email)) {
-		toast.error(t("common.error"));
-		return;
-	}
 	selectedPlan = planId;
 	const plan = data.plans.find((p: { id: PlanId }) => p.id === planId);
 	if (!plan) return;
 
 	loading = true;
 	try {
-		window.location.href = await startCheckout({
-			planId: plan.id,
-			userId: data.user.id,
-			email: data.user.email,
-			tenantId: data.tenantId,
-		});
+		window.location.href = await startCheckout(plan.id);
 	} catch (err) {
 		toast.error(err instanceof Error ? err.message : t("common.error"));
 		loading = false;

@@ -5,6 +5,7 @@
  * Map that only softens abuse within one warm instance. Any Upstash failure
  * fails open to the memory store (logged once per process).
  */
+import { asRecord } from "#lib/utils/helpers.js";
 import { UPSTASH_REDIS_REST_TOKEN, UPSTASH_REDIS_REST_URL } from "$app/env/private";
 
 interface Hit {
@@ -67,7 +68,7 @@ async function upstashPipeline(commands: string[][]): Promise<unknown[]> {
 	if (!res.ok) throw new Error(`Upstash REST ${res.status}`);
 	const body: unknown = await res.json();
 	if (!Array.isArray(body)) throw new Error("Upstash REST: unexpected body");
-	return body.map((r) => (r as { result?: unknown }).result);
+	return body.map((r) => asRecord(r)?.["result"]);
 }
 
 const upstashStore: RateLimitStore = {

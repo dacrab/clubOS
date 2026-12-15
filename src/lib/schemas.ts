@@ -1,29 +1,33 @@
 import { z } from "zod";
-import type { CurrencyCode, DateFormat, TimeFormat } from "#lib/config/settings.js";
-import type { BookingDetails } from "#lib/types/database.js";
-import { DB_ACTIONS } from "#lib/types/database.js";
+import {
+	CURRENCY_CODES,
+	DATE_FORMATS,
+	type TenantSettings,
+	TIME_FORMATS,
+} from "#lib/config/settings.js";
+import {
+	BOOKING_STATUSES,
+	BOOKING_TYPES,
+	type BookingDetails,
+	DB_ACTIONS,
+	MEMBER_ROLES,
+} from "#lib/types/database.js";
 
-export const MemberRoleSchema = z.enum(["owner", "admin", "manager", "staff"]);
+const MemberRoleSchema = z.enum(MEMBER_ROLES);
 
-export const BookingTypeSchema = z.enum(["birthday", "football", "event", "other"]);
+export const BookingTypeSchema = z.enum(BOOKING_TYPES);
 
-export const BookingStatusSchema = z.enum([
-	"pending",
-	"confirmed",
-	"canceled",
-	"completed",
-	"no_show",
-]);
+const BookingStatusSchema = z.enum(BOOKING_STATUSES);
 
 const IsoDateSchema = z
 	.string()
 	.refine((s) => !Number.isNaN(Date.parse(s)), { message: "Invalid date string" });
 
-export const BookingIdSchema = z.string().uuid();
+const BookingIdSchema = z.string().uuid();
 
-export const PlanIdSchema = z.enum(["basic", "pro", "enterprise"]);
+const PlanIdSchema = z.enum(["basic", "pro", "enterprise"]);
 
-export const DbActionSchema = z.enum(DB_ACTIONS);
+const DbActionSchema = z.enum(DB_ACTIONS);
 
 export const DbRequestSchema = z.object({
 	action: DbActionSchema,
@@ -88,6 +92,19 @@ const CategoryFormSchema = z
 		parentId: v.parentId ?? null,
 	}));
 
+const BookingDetailsSchema = z.object({
+	field_number: z.exactOptional(z.string()),
+	num_players: z.exactOptional(z.number()),
+	num_children: z.exactOptional(z.number()),
+	num_adults: z.exactOptional(z.number()),
+	package_type: z.exactOptional(z.string()),
+});
+
+/** Validate persisted booking JSONB details at read/write boundaries. */
+export function parseBookingDetails(value: unknown): BookingDetails {
+	return BookingDetailsSchema.parse(value ?? {});
+}
+
 const BookingFormSchema = z
 	.object({
 		type: BookingTypeSchema,
@@ -98,7 +115,7 @@ const BookingFormSchema = z
 		endsAt: IsoDateSchema,
 		status: BookingStatusSchema.optional(),
 		notes: z.string().nullable().optional(),
-		details: z.custom<BookingDetails>().optional(),
+		details: BookingDetailsSchema.optional(),
 	})
 	.transform((v) => ({
 		type: v.type,
@@ -149,35 +166,23 @@ export const OnboardingBodySchema = z.object({
 
 export const TenantSettingsSchema = z
 	.object({
-		currency_code: z.enum<[CurrencyCode, ...CurrencyCode[]]>([
-			"EUR",
-			"USD",
-			"GBP",
-			"CHF",
-			"PLN",
-			"CZK",
-			"SEK",
-			"NOK",
-			"DKK",
-		]),
-		date_format: z.enum<[DateFormat, ...DateFormat[]]>([
-			"DD/MM/YYYY",
-			"MM/DD/YYYY",
-			"YYYY-MM-DD",
-			"DD.MM.YYYY",
-			"DD-MM-YYYY",
-		]),
-		time_format: z.enum<[TimeFormat, ...TimeFormat[]]>(["24h", "12h"]),
-		low_stock_threshold: z.number(),
-		coupons_value: z.number(),
-		football_fields_count: z.number(),
-		appointment_buffer_min: z.number(),
-		prevent_overlaps: z.boolean(),
-		birthday_duration_min: z.number(),
-		football_duration_min: z.number(),
+		currency_code: z.exactOptional(z.enum(CURRENCY_CODES)),
+		date_format: z.exactOptional(z.enum(DATE_FORMATS)),
+		time_format: z.exactOptional(z.enum(TIME_FORMATS)),
+		low_stock_threshold: z.exactOptional(z.number()),
+		coupons_value: z.exactOptional(z.number()),
+		football_fields_count: z.exactOptional(z.number()),
+		appointment_buffer_min: z.exactOptional(z.number()),
+		prevent_overlaps: z.exactOptional(z.boolean()),
+		birthday_duration_min: z.exactOptional(z.number()),
+		football_duration_min: z.exactOptional(z.number()),
 	})
-	.partial()
 	.passthrough();
+
+/** Validate persisted tenant JSONB settings at read/write boundaries. */
+export function parseTenantSettings(value: unknown): Partial<TenantSettings> {
+	return TenantSettingsSchema.parse(value);
+}
 
 export const AdminUserCreateSchema = z.object({
 	email: z.string().email(),

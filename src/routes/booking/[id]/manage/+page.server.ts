@@ -2,6 +2,7 @@ import { error, fail } from "@sveltejs/kit";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
 import { bookings } from "#lib/db/schema/bookings.js";
+import { parseBookingDetails } from "#lib/schemas.js";
 import { verifyBookingToken } from "#lib/server/token.js";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -18,7 +19,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 
 	if (!booking) throw error(404, "Booking not found");
 
-	return { booking };
+	return { booking: { ...booking, details: parseBookingDetails(booking.details) } };
 };
 
 export const actions: Actions = {

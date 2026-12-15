@@ -1,6 +1,6 @@
+import { z } from "zod";
 import { PLANS_META } from "#lib/config/plans.js";
-import { safeMeta, safeStr, toIso, upsertSubscription, validateStatus } from "#lib/server/polar.js";
-import { asRecord } from "#lib/utils/helpers.js";
+import { safeTenantId, toIso, upsertSubscription, validateStatus } from "#lib/server/polar.js";
 import { POLAR_WEBHOOK_SECRET } from "$app/env/private";
 import type { RequestHandler } from "./$types";
 
@@ -24,7 +24,8 @@ async function verifySignature(payload: string, header: string, secret: string):
 	);
 	const { t: timestamp, v1: sig } = parts;
 	if (!(timestamp && sig)) return false;
-	if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+	const ts = Number(timestamp);
+	if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) return false;
 
 	const key = await crypto.subtle.importKey(
 		"raw",
@@ -37,19 +38,38 @@ async function verifySignature(payload: string, header: string, secret: string):
 	return constantTimeEqual(toHex(signed), sig);
 }
 
-function firstProductId(products: unknown): string | null {
-	if (!Array.isArray(products)) return null;
-	return safeStr(asRecord(products[0])?.id);
+const ProductSchema = z.object({ id: z.string().nullish() });
+
+const EventDataSchema = z.object({
+	id: z.string().nullish(),
+	status: z.string().nullish(),
+	customer_id: z.string().nullish(),
+	subscription_id: z.string().nullish(),
+	product_id: z.string().nullish(),
+	customer_metadata: z.unknown().optional(),
+	products: z.array(ProductSchema).optional(),
+	current_period_end: z.unknown().optional(),
+});
+
+type EventData = z.infer<typeof EventDataSchema>;
+
+const EventSchema = z.object({
+	type: z.string().nullish(),
+	data: EventDataSchema.nullish(),
+});
+
+function firstProductId(products: EventData["products"]): string | null {
+	return products?.[0]?.id ?? null;
 }
 
 async function syncSubscription(
 	tenantId: string,
 	args: {
-		customerId?: string;
-		subscriptionId?: string;
+		customerId?: string | undefined;
+		subscriptionId?: string | undefined;
 		status: string;
-		planName?: string;
-		currentPeriodEnd?: string | null;
+		planName?: string | undefined;
+		currentPeriodEnd?: string | null | undefined;
 	},
 ): Promise<void> {
 	await upsertSubscription({
@@ -63,68 +83,61 @@ async function syncSubscription(
 	});
 }
 
-async function handleCheckoutEvent(eventData: Record<string, unknown>): Promise<void> {
-	const status = safeStr(eventData.status);
-	const subId = safeStr(eventData.subscription_id);
+async function handleCheckoutEvent(data: EventData): Promise<void> {
+	const status = data.status;
+	const subId = data.subscription_id;
 	if (!(status === "succeeded" && subId)) return;
-	const meta = safeMeta(eventData.customer_metadata);
-	const tenantId = meta?.tenant_id ?? null;
+	const tenantId = safeTenantId(data.customer_metadata);
 	if (!tenantId) return;
 
-	const productId = firstProductId(eventData.products);
+	const productId = firstProductId(data.products);
 	const plan = productId ? PLANS_META.find((p) => p.productId === productId) : undefined;
 	await syncSubscription(tenantId, {
-		customerId: safeStr(eventData.customer_id) ?? undefined,
+		customerId: data.customer_id ?? undefined,
 		subscriptionId: subId,
 		status: "active",
 		planName: plan?.name,
-		currentPeriodEnd: toIso(eventData.current_period_end),
+		currentPeriodEnd: toIso(data.current_period_end),
 	});
 }
 
-async function handleSubscriptionUpdated(eventData: Record<string, unknown>): Promise<void> {
-	const meta = safeMeta(eventData.customer_metadata);
-	const tenantId = meta?.tenant_id ?? null;
+async function handleSubscriptionUpdated(data: EventData): Promise<void> {
+	const tenantId = safeTenantId(data.customer_metadata);
 	if (!tenantId) return;
 
-	const productId = safeStr(eventData.product_id);
+	const productId = data.product_id;
 	const plan = productId ? PLANS_META.find((p) => p.productId === productId) : undefined;
 	await syncSubscription(tenantId, {
-		customerId: safeStr(eventData.customer_id) ?? undefined,
-		subscriptionId: safeStr(eventData.id) ?? undefined,
-		status: safeStr(eventData.status) ?? "active",
+		customerId: data.customer_id ?? undefined,
+		subscriptionId: data.id ?? undefined,
+		status: data.status ?? "active",
 		planName: plan?.name,
-		currentPeriodEnd: toIso(eventData.current_period_end),
+		currentPeriodEnd: toIso(data.current_period_end),
 	});
 }
 
-async function handleSubscriptionCanceled(eventData: Record<string, unknown>): Promise<void> {
-	const meta = safeMeta(eventData.customer_metadata);
-	const tenantId = meta?.tenant_id ?? null;
+async function handleSubscriptionCanceled(data: EventData): Promise<void> {
+	const tenantId = safeTenantId(data.customer_metadata);
 	if (!tenantId) return;
 
 	await syncSubscription(tenantId, {
-		customerId: safeStr(eventData.customer_id) ?? undefined,
-		subscriptionId: safeStr(eventData.id) ?? undefined,
+		customerId: data.customer_id ?? undefined,
+		subscriptionId: data.id ?? undefined,
 		status: "canceled",
 	});
 }
 
 /** Parse a signature-verified webhook body; null means malformed (ack, no retry). */
-function parseEvent(body: string): { type: string | null; data: Record<string, unknown> } | null {
+function parseEvent(body: string): { type: string | null; data: EventData } | null {
 	let event: unknown;
 	try {
 		event = JSON.parse(body);
 	} catch {
 		return null;
 	}
-	if (!event || typeof event !== "object") return { type: null, data: {} };
-	const record = asRecord(event);
-	if (!record) return { type: null, data: {} };
-	return {
-		type: safeStr(record.type),
-		data: { ...asRecord(record.data) },
-	};
+	const parsed = EventSchema.safeParse(event);
+	if (!parsed.success) return { type: null, data: {} };
+	return { type: parsed.data.type ?? null, data: parsed.data.data ?? {} };
 }
 
 export const POST: RequestHandler = async ({ request }) => {

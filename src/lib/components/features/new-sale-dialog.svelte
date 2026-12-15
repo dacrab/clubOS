@@ -33,7 +33,7 @@ type Props = {
 	categories?: CategoryPartial[];
 	activeSession: { id: string } | null;
 	user: { id: string; tenantId: string | null; facilityId: string | null };
-	onOpenChange?: (open: boolean) => void;
+	onOpenChange?: ((open: boolean) => void) | undefined;
 };
 
 let {
@@ -118,15 +118,19 @@ function addToCart(product: Product) {
 }
 
 function updateQuantity(idx: number, delta: number) {
-	const nextQty = cart[idx].quantity + delta;
+	const item = cart[idx];
+	if (!item) return;
+	const nextQty = item.quantity + delta;
 	cart =
 		nextQty <= 0
 			? cart.filter((_, i) => i !== idx)
-			: cart.map((item, i) => (i === idx ? { ...item, quantity: nextQty } : item));
+			: cart.map((entry, i) => (i === idx ? { ...entry, quantity: nextQty } : entry));
 }
 
 function toggleTreat(idx: number) {
-	cart[idx].isTreat = !cart[idx].isTreat;
+	const item = cart[idx];
+	if (!item) return;
+	item.isTreat = !item.isTreat;
 	cart = [...cart];
 }
 

@@ -1,9 +1,11 @@
 <script lang="ts" module>
-export { default as TableBody } from "./table-body.svelte";
-export { default as TableCell } from "./table-cell.svelte";
-export { default as TableHead } from "./table-head.svelte";
-export { default as TableHeader } from "./table-header.svelte";
-export { default as TableRow } from "./table-row.svelte";
+import TableBody from "./table-body.svelte";
+import TableCell from "./table-cell.svelte";
+import TableHead from "./table-head.svelte";
+import TableHeader from "./table-header.svelte";
+import TableRow from "./table-row.svelte";
+
+export { TableBody, TableCell, TableHead, TableHeader, TableRow };
 </script>
 
 <script lang="ts">

@@ -1,6 +1,8 @@
 import { currencySymbol } from "#lib/config/settings.js";
 import { settings } from "#lib/state/settings.svelte.js";
 
+const pad = (n: number): string => String(n).padStart(2, "0");
+
 const DATE_FORMATS = {
 	"MM/DD/YYYY": (d: string, m: string, y: string) => `${m}/${d}/${y}`,
 	"YYYY-MM-DD": (d: string, m: string, y: string) => `${y}-${m}-${d}`,
@@ -21,7 +23,6 @@ export function fmtDate(date: string | Date, includeTime = true): string {
 	if (Number.isNaN(d.getTime())) return "-";
 
 	const fmt = settings.current.date_format;
-	const pad = (n: number): string => String(n).padStart(2, "0");
 	const [day, month, year] = [pad(d.getDate()), pad(d.getMonth() + 1), String(d.getFullYear())];
 	const formatter = DATE_FORMATS[fmt];
 	const dateStr = formatter(day, month, year);
@@ -45,7 +46,6 @@ export function fmtCurrency(value: number): string {
 
 /** Format a Date as a local `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM` string. */
 export function formatDateTimeLocal(date: Date, withTime = true): string {
-	const pad = (n: number): string => String(n).padStart(2, "0");
 	const base = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 	if (!withTime) return base;
 	return `${base}T${pad(date.getHours())}:${pad(date.getMinutes())}`;

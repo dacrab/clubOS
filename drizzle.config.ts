@@ -5,7 +5,7 @@ export default defineConfig({
 	out: "./drizzle",
 	dialect: "postgresql",
 	dbCredentials: {
-		// drizzle-kit fails with its own clear error when unset; we only assert the type here.
-		url: process.env.DATABASE_URL as string,
+		// drizzle-kit fails with its own clear error when unset.
+		url: process.env["DATABASE_URL"] ?? "",
 	},
 });

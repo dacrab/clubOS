@@ -6,11 +6,11 @@ import { buttonVariants } from "#lib/components/ui/button/button.svelte";
 import { cn } from "#lib/utils/cn.js";
 
 type Props = {
-	value?: DateValue;
-	placeholder?: DateValue;
+	value?: DateValue | undefined;
+	placeholder?: DateValue | undefined;
 	class?: string;
 	weekdayFormat?: "narrow" | "short" | "long";
-	onValueChange?: (value: DateValue | undefined) => void;
+	onValueChange?: ((value: DateValue | undefined) => void) | undefined;
 };
 
 let {
@@ -23,11 +23,11 @@ let {
 </script>
 
 <CalendarPrimitive.Root
-	{value}
-	bind:placeholder
+	{...(value !== undefined ? { value } : {})}
+	{...(placeholder !== undefined ? { placeholder } : {})}
 	{weekdayFormat}
 	class={cn("p-3", className)}
-	{onValueChange}
+	{...(onValueChange ? { onValueChange } : {})}
 	type="single"
 >
 	{#snippet children({ months, weekdays })}

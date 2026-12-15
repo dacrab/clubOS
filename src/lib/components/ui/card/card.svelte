@@ -1,9 +1,10 @@
 <script lang="ts" module>
-export { default as CardContent } from "./card-content.svelte";
-export { default as CardDescription } from "./card-description.svelte";
-export { default as CardFooter } from "./card-footer.svelte";
-export { default as CardHeader } from "./card-header.svelte";
-export { default as CardTitle } from "./card-title.svelte";
+import CardContent from "./card-content.svelte";
+import CardDescription from "./card-description.svelte";
+import CardHeader from "./card-header.svelte";
+import CardTitle from "./card-title.svelte";
+
+export { CardContent, CardDescription, CardHeader, CardTitle };
 </script>
 
 <script lang="ts">

@@ -35,12 +35,12 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 		}
 
 		// Configured ORIGIN wins; otherwise the request URL (never raw headers).
-		const base = ORIGIN ?? url.origin;
+		const base = ORIGIN || url.origin;
 		const checkout = await createCheckout({
 			productId: plan.productId,
 			email,
 			userId,
-			tenantId: tenantId ?? undefined,
+			tenantId,
 			successUrl: `${base}/api/billing/success?checkout_id={CHECKOUT_ID}`,
 			cancelUrl: `${base}/billing`,
 		});

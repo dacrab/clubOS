@@ -5,7 +5,7 @@ import { facilities } from "./facilities";
 import { tenants } from "./tenants";
 import { users } from "./users";
 
-export const memberRole = memberRoleEnum("role");
+const memberRole = memberRoleEnum("role");
 
 export const memberships = pgTable(
 	"memberships",

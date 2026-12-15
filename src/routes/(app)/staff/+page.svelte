@@ -108,7 +108,7 @@ async function closeRegister(): Promise<void> {
 	{/if}
 </div>
 
-<NewSaleDialog bind:open={showNewSaleDialog} products={data.products} categories={data.categories} activeSession={data.activeSession as { id: string } | null} user={data.user} />
+<NewSaleDialog bind:open={showNewSaleDialog} products={data.products} categories={data.categories} activeSession={data.activeSession} user={data.user} />
 
 <Dialog bind:open={showOpenDialog}>
 	<DialogContent>

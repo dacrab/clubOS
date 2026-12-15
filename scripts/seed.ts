@@ -7,6 +7,7 @@
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { z } from "zod";
 import { categories } from "../src/lib/db/schema/categories";
 import { facilities } from "../src/lib/db/schema/facilities";
 import { memberships } from "../src/lib/db/schema/memberships";
@@ -18,21 +19,31 @@ import { DAY_MS } from "../src/lib/types/database";
 
 // ─── Env validation ───
 
-const DATABASE_URL = process.env.DATABASE_URL;
-const PASSWORD = process.env.SEED_PASSWORD;
+const SeedEnvSchema = z.object({
+	DATABASE_URL: z
+		.string()
+		.refine(
+			(value) => z.url().safeParse(value).success && /^postgres(?:ql)?:\/\//i.test(value),
+			"must be a valid PostgreSQL URL",
+		),
+	SEED_PASSWORD: z.string().min(1),
+});
 
-if (!(DATABASE_URL && PASSWORD)) {
+const seedEnv = SeedEnvSchema.safeParse(process.env);
+if (!seedEnv.success) {
 	console.error("Missing env: DATABASE_URL, SEED_PASSWORD");
 	process.exit(1);
 }
+
+const { DATABASE_URL, SEED_PASSWORD: PASSWORD } = seedEnv.data;
 
 const client = postgres(DATABASE_URL, { prepare: false });
 const db = drizzle(client);
 
 // ─── Clerk Admin Client (optional) ───
 
-async function createClerkUser(email: string, password: string, name: string) {
-	const key = process.env.CLERK_SECRET_KEY;
+async function createClerkUser(email: string, password: string, name: string): Promise<string> {
+	const key = process.env["CLERK_SECRET_KEY"];
 	if (!key) {
 		console.warn("CLERK_SECRET_KEY not set - using placeholder IDs");
 		return `placeholder-${email.replace(/[^a-z0-9]/g, "-")}`;
@@ -57,7 +68,10 @@ async function createClerkUser(email: string, password: string, name: string) {
 		throw new Error(`Clerk API error: ${res.status} ${body}`);
 	}
 
-	const data = await res.json();
+	const data: unknown = await res.json();
+	if (typeof data !== "object" || data === null || !("id" in data) || typeof data.id !== "string") {
+		throw new Error("Clerk API error: response missing user id");
+	}
 	return data.id;
 }
 
@@ -107,6 +121,7 @@ async function seed(): Promise<void> {
 		.values({ name: "Demo Club", slug: "demo-club", settings: { currency_code: "EUR" } })
 		.onConflictDoUpdate({ target: tenants.slug, set: { name: "Demo Club" } })
 		.returning();
+	if (!tenant) throw new Error("Tenant insert returned no row");
 
 	// ── Subscription ──
 	const trialEnd = new Date(Date.now() + 14 * DAY_MS);
@@ -130,6 +145,7 @@ async function seed(): Promise<void> {
 		.values({ tenantId: tenant.id, name: "Main Facility" })
 		.onConflictDoNothing()
 		.returning();
+	if (!facility) throw new Error("Facility insert returned no row");
 
 	step("Tenant + Subscription + Facility");
 

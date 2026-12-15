@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@plugin "tailwindcss-animate";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -126,9 +125,9 @@
 		@apply flex min-h-screen flex-col bg-background;
 	}
 
-	/* Popover/dropdown/select shared animation classes */
+	/* Popover/dropdown/select shared animation class */
 	.popover-anim {
-		@apply data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95;
+		animation: fadeSlideIn var(--duration-normal) var(--ease-out);
 	}
 
 	.flex-center { @apply flex items-center; }

@@ -6,7 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 const hasSentryCredentials = Boolean(
-	process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT,
+	process.env["SENTRY_AUTH_TOKEN"] && process.env["SENTRY_ORG"] && process.env["SENTRY_PROJECT"],
 );
 
 const sentryOptions = {

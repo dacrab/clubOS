@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { subscriptions } from "#lib/db/schema/subscriptions.js";
-import { isActive } from "./polar";
+import { isActive, safeTenantId, toIso, validateStatus } from "./polar";
 
 type Sub = typeof subscriptions.$inferSelect;
 
@@ -53,5 +53,25 @@ describe("isActive", () => {
 
 	it("returns false when no end dates are set", () => {
 		expect(isActive(sub({ status: "active", currentPeriodEnd: null, trialEnd: null }))).toBe(false);
+	});
+});
+
+describe("polar helpers", () => {
+	it("fails closed for unknown subscription statuses", () => {
+		expect(validateStatus("active")).toBe("active");
+		expect(validateStatus("something_new")).toBe("canceled");
+	});
+
+	it("extracts tenant ids only from valid metadata objects", () => {
+		expect(safeTenantId({ tenant_id: "t1", extra: 1 })).toBe("t1");
+		expect(safeTenantId({ tenant_id: 123 })).toBeNull();
+		expect(safeTenantId(null)).toBeNull();
+		expect(safeTenantId(["t1"])).toBeNull();
+	});
+
+	it("normalizes valid ISO strings and rejects invalid input", () => {
+		expect(toIso("2026-01-02T03:04:05Z")).toBe("2026-01-02T03:04:05.000Z");
+		expect(toIso("not-a-date")).toBeNull();
+		expect(toIso(123)).toBeNull();
 	});
 });

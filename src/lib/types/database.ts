@@ -1,10 +1,20 @@
 import type { bookings } from "#lib/db/schema/bookings.js";
 import type { products } from "#lib/db/schema/products.js";
-import type { registerSessions } from "#lib/db/schema/register-sessions.js";
 
-export type MemberRole = "owner" | "admin" | "manager" | "staff";
-export type BookingType = "birthday" | "football" | "event" | "other";
-export type BookingStatus = "pending" | "confirmed" | "canceled" | "completed" | "no_show";
+export const MEMBER_ROLES = ["owner", "admin", "manager", "staff"] as const;
+export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+export const BOOKING_TYPES = ["birthday", "football", "event", "other"] as const;
+export type BookingType = (typeof BOOKING_TYPES)[number];
+
+export const BOOKING_STATUSES = [
+	"pending",
+	"confirmed",
+	"canceled",
+	"completed",
+	"no_show",
+] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 export const SUBSCRIPTION_STATUSES = [
 	"trialing",
@@ -41,7 +51,6 @@ export const DAY_MS = 86_400_000;
 
 export type Product = typeof products.$inferSelect;
 export type Booking = typeof bookings.$inferSelect;
-export type RegisterSession = typeof registerSessions.$inferSelect;
 
 /** Persisted JSONB shape — keys are storage format, do not rename. */
 export interface BookingDetails {
@@ -52,7 +61,7 @@ export interface BookingDetails {
 	package_type?: string;
 }
 
-export type ProductRef = { id: string; name: string } | null;
+type ProductRef = { id: string; name: string } | null;
 
 export interface OrderItemView {
 	id: string;

@@ -30,18 +30,25 @@ function polarHeaders(): Record<string, string> {
 	return _polarHeaders;
 }
 
+const PolarErrorSchema = z.object({
+	detail: z.array(z.object({ msg: z.string().optional() })).optional(),
+	error: z.string().optional(),
+});
+
 async function polarRequest(path: string, init: RequestInit): Promise<unknown> {
 	const res = await fetch(`${POLAR_BASE}${path}`, init);
 	const data: unknown = await res.json();
 	if (!res.ok) {
-		const err = data as { detail?: { msg?: string }[]; error?: string };
-		const msg = err.detail?.[0]?.msg || err.error || "Polar API error";
+		const err = PolarErrorSchema.safeParse(data);
+		const msg = err.success
+			? err.data.detail?.[0]?.msg || err.data.error || "Polar API error"
+			: "Polar API error";
 		throw new Error(msg);
 	}
 	return data;
 }
 
-export function polarPost(path: string, body: Record<string, unknown>): Promise<unknown> {
+function polarPost(path: string, body: Record<string, unknown>): Promise<unknown> {
 	return polarRequest(path, {
 		method: "POST",
 		headers: polarHeaders(),
@@ -49,18 +56,18 @@ export function polarPost(path: string, body: Record<string, unknown>): Promise<
 	});
 }
 
-export function polarGet(path: string): Promise<unknown> {
+function polarGet(path: string): Promise<unknown> {
 	return polarRequest(path, { headers: { Authorization: `Bearer ${polarToken()}` } });
 }
 
 // Polar's success payloads are external contracts; validate instead of casting.
-const CheckoutResponse = z.object({ url: z.string().url() });
+const CheckoutResponse = z.object({ url: z.url() });
 
 export async function createCheckout(args: {
 	productId: string;
 	email: string;
 	userId: string;
-	tenantId?: string;
+	tenantId?: string | undefined;
 	successUrl: string;
 	cancelUrl: string;
 }): Promise<{ url: string }> {
@@ -81,10 +88,22 @@ export async function createCheckout(args: {
 	return parsed.data;
 }
 
-export async function getCheckout(checkoutId: string): Promise<Record<string, unknown>> {
-	const record = asRecord(await polarGet(`/checkouts/${checkoutId}`));
-	if (!record) throw new Error("Polar checkout response invalid: expected an object");
-	return record;
+const PolarCheckoutSchema = z.object({
+	customer_id: z.string().nullish(),
+	subscription_id: z.string().nullish(),
+	customer_metadata: z.unknown().optional(),
+	products: z.array(z.object({ id: z.string().nullish() })).optional(),
+	current_period_end: z.unknown().optional(),
+});
+
+type PolarCheckout = z.infer<typeof PolarCheckoutSchema>;
+
+export async function getCheckout(checkoutId: string): Promise<PolarCheckout> {
+	const parsed = PolarCheckoutSchema.safeParse(await polarGet(`/checkouts/${checkoutId}`));
+	if (!parsed.success) {
+		throw new Error(`Polar checkout response invalid: ${parsed.error.message}`);
+	}
+	return parsed.data;
 }
 
 /** Unknown statuses fail closed so an unrecognized Polar status never grants access. */
@@ -92,18 +111,9 @@ export function validateStatus(s: string): SubscriptionStatus {
 	return SUBSCRIPTION_STATUSES.find((status) => status === s) ?? "canceled";
 }
 
-export function safeStr(val: unknown): string | null {
-	return typeof val === "string" ? val : null;
-}
-
-export function safeMeta(val: unknown): Record<string, string> | null {
+export function safeTenantId(val: unknown): string | null {
 	const record = asRecord(val);
-	if (!record || typeof record.tenant_id !== "string") return null;
-	const result: Record<string, string> = {};
-	for (const [k, v] of Object.entries(record)) {
-		if (typeof v === "string") result[k] = v;
-	}
-	return result;
+	return record && typeof record["tenant_id"] === "string" ? record["tenant_id"] : null;
 }
 
 export function toIso(value: unknown): string | null {

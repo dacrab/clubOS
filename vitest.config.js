@@ -12,7 +12,13 @@ export default defineConfig({
 			provider: "v8",
 			reporter: ["text", "html"],
 			include: ["src/lib/**/*.ts", "src/hooks.server.ts"],
-			exclude: ["src/lib/**/*.svelte", "src/lib/types/**", "src/lib/testing/**"],
+			exclude: ["src/lib/**/*.svelte", "src/lib/types/**", "src/lib/testing/**", "src/lib/db/**"],
+			thresholds: {
+				statements: 50,
+				branches: 45,
+				functions: 55,
+				lines: 50,
+			},
 		},
 	},
 });

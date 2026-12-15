@@ -8,7 +8,7 @@ import { isActive } from "#lib/server/polar.js";
 import { checkRateLimit } from "#lib/server/rate-limiter.js";
 import type { MemberRole } from "#lib/types/database.js";
 
-const enableSentry = typeof process !== "undefined" && !process.env.VITEST;
+const enableSentry = typeof process !== "undefined" && !process.env["VITEST"];
 
 const PUBLIC_ROUTES = ["/", "/signup"];
 const AUTH_ONLY_ROUTES = ["/onboarding", "/billing"];
@@ -117,7 +117,7 @@ const securityHandle: Handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event);
 
-	// CSP is configured in svelte.config.js (kit.csp, mode 'nonce') so Kit can
+	// CSP is configured in vite.config.ts (sveltekit csp, mode 'nonce') so Kit can
 	// inject per-request nonces; we only add the non-CSP hardening headers here.
 	response.headers.set("x-content-type-options", "nosniff");
 	response.headers.set("x-frame-options", "DENY");

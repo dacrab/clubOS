@@ -2,7 +2,7 @@ import { error } from "@sveltejs/kit";
 import { and, asc, eq, gte, like, sql } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
 import { bookings } from "#lib/db/schema/bookings.js";
-import { BookingTypeSchema } from "#lib/schemas.js";
+import { BookingTypeSchema, parseBookingDetails } from "#lib/schemas.js";
 import { facilityFilter, resolveFacilityIds } from "#lib/server/scope.js";
 import { escapeLike } from "#lib/utils/helpers.js";
 import type { PageServerLoad } from "./$types";
@@ -49,7 +49,10 @@ export const load: PageServerLoad = async ({ params, parent, url }) => {
 	const totalCount = Number(countResult[0]?.count ?? 0);
 
 	return {
-		bookings: bookingsResult,
+		bookings: bookingsResult.map((booking) => ({
+			...booking,
+			details: parseBookingDetails(booking.details),
+		})),
 		type,
 		page,
 		totalPages: Math.ceil(totalCount / PER_PAGE),

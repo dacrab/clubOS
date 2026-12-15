@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OrderItemView } from "#lib/types/database.js";
 import {
+	escapeLike,
 	getActiveOrderItems,
 	getBookingStatusBadgeVariant,
 	getRoleBadgeVariant,
@@ -45,6 +46,12 @@ describe("shortId", () => {
 
 	it("handles ids shorter than 8 characters", () => {
 		expect(shortId("abc")).toBe("abc");
+	});
+});
+
+describe("escapeLike", () => {
+	it("escapes SQL LIKE wildcards and backslashes", () => {
+		expect(escapeLike("50%_off\\")).toBe("50\\%\\_off\\\\");
 	});
 });
 

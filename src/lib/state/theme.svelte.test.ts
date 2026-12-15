@@ -31,7 +31,7 @@ describe("theme", () => {
 	});
 
 	it("loads theme from localStorage", async () => {
-		store.theme = "dark";
+		store["theme"] = "dark";
 		const { theme } = await import("./theme.svelte");
 		expect(theme.current).toBe("dark");
 	});

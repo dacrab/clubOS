@@ -30,13 +30,15 @@ export async function api<T>(
 		method: "POST",
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify({ action, data: opts?.data, filter: opts?.filter }),
-		signal: opts?.signal,
+		...(opts?.signal ? { signal: opts.signal } : {}),
 	});
 	if (!res.ok) throw new Error(await errorMessage(res));
 	const payload = await parseOkBody(res);
 	const record = asRecord(payload);
 	if (record && "error" in record) {
-		throw new Error(typeof record.error === "string" ? record.error : "Malformed API response");
+		throw new Error(
+			typeof record["error"] === "string" ? record["error"] : "Malformed API response",
+		);
 	}
 	// Single justified cast: T is the caller's declared shape for this action;
 	// malformed payloads are rejected above.
@@ -53,8 +55,8 @@ export async function apiRequest<T>(
 	const res = await fetch(url, {
 		method,
 		headers: { "content-type": "application/json" },
-		body: body ? JSON.stringify(body) : undefined,
-		signal: opts?.signal,
+		...(body ? { body: JSON.stringify(body) } : {}),
+		...(opts?.signal ? { signal: opts.signal } : {}),
 	});
 	if (!res.ok) throw new Error(await errorMessage(res));
 	// Single justified cast: same-origin endpoints whose callers do not read
@@ -67,8 +69,9 @@ async function errorMessage(res: Response): Promise<string> {
 	const text = await res.text().catch(() => "");
 	if (!text) return "API error";
 	try {
-		const parsed = JSON.parse(text) as { error?: string };
-		return parsed.error ?? "API error";
+		const parsed = asRecord(JSON.parse(text));
+		const error = parsed && typeof parsed["error"] === "string" ? parsed["error"] : undefined;
+		return error ?? "API error";
 	} catch {
 		return text;
 	}

@@ -58,6 +58,9 @@ function parseValue(val: string): { date: DateValue | undefined; h: string; m: s
 			};
 		}
 		const [y, m, d] = val.split("-").map(Number);
+		if (y === undefined || m === undefined || d === undefined) {
+			return { date: undefined, h: "12", m: "00" };
+		}
 		return { date: new CalendarDate(y, m, d), h: "12", m: "00" };
 	} catch {
 		return { date: undefined, h: "12", m: "00" };

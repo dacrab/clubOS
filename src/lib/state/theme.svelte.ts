@@ -21,7 +21,7 @@ if (browser) apply();
 
 const THEMES = ["light", "dark", "system"] as const;
 export function isValid(t: string): t is Theme {
-	return THEMES.includes(t as Theme);
+	return THEMES.some((theme) => theme === t);
 }
 
 export const theme = {

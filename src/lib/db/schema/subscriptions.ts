@@ -2,7 +2,7 @@ import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { subscriptionStatusEnum } from "./enums";
 import { tenants } from "./tenants";
 
-export const subscriptionStatus = subscriptionStatusEnum("status");
+const subscriptionStatus = subscriptionStatusEnum("status");
 
 export const subscriptions = pgTable("subscriptions", {
 	id: uuid("id").primaryKey().defaultRandom(),

@@ -5,10 +5,10 @@ const envState = vi.hoisted(() => ({ env: {} as Record<string, string | undefine
 
 vi.mock("$app/env/private", () => ({
 	get UPSTASH_REDIS_REST_URL() {
-		return envState.env.UPSTASH_REDIS_REST_URL;
+		return envState.env["UPSTASH_REDIS_REST_URL"];
 	},
 	get UPSTASH_REDIS_REST_TOKEN() {
-		return envState.env.UPSTASH_REDIS_REST_TOKEN;
+		return envState.env["UPSTASH_REDIS_REST_TOKEN"];
 	},
 }));
 vi.stubGlobal("Date", { now: () => now.value });
@@ -67,8 +67,8 @@ describe("checkRateLimit (memory store)", () => {
 
 describe("checkRateLimit (upstash store)", () => {
 	beforeEach(() => {
-		envState.env.UPSTASH_REDIS_REST_URL = "https://example.upstash.io";
-		envState.env.UPSTASH_REDIS_REST_TOKEN = "tok";
+		envState.env["UPSTASH_REDIS_REST_URL"] = "https://example.upstash.io";
+		envState.env["UPSTASH_REDIS_REST_TOKEN"] = "tok";
 	});
 
 	function mockUpstash(count: number, pttl = 5000) {
@@ -86,7 +86,7 @@ describe("checkRateLimit (upstash store)", () => {
 		expect(fetchMock).toHaveBeenCalledOnce();
 		const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
 		expect(url).toBe("https://example.upstash.io/pipeline");
-		expect((init.headers as Record<string, string>).authorization).toBe("Bearer tok");
+		expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer tok");
 		expect(JSON.parse(String(init.body))).toEqual([
 			["INCR", "burst:ip:1.2.3.4"],
 			["EXPIRE", "burst:ip:1.2.3.4", "10", "NX"],

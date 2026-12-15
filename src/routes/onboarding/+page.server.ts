@@ -1,5 +1,4 @@
 import { redirect } from "@sveltejs/kit";
-import { clerkClient } from "svelte-clerk/server";
 import { getHomeForRole } from "#lib/config/auth.js";
 import { resolveUserContext } from "#lib/server/auth.js";
 import { fetchPlans } from "#lib/server/plans.js";
@@ -12,17 +11,5 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const ctx = await resolveUserContext(userId);
 	if (ctx.membership?.tenantId) throw redirect(307, getHomeForRole(ctx.membership.role));
 
-	const client = clerkClient;
-	const clerkUser = await client.users.getUser(userId);
-
-	const plans = fetchPlans();
-
-	return {
-		user: {
-			id: userId,
-			email: clerkUser.emailAddresses[0]?.emailAddress ?? "",
-			fullName: clerkUser.fullName ?? "",
-		},
-		plans,
-	};
+	return { plans: fetchPlans() };
 };
