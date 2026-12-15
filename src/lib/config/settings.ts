@@ -5,10 +5,10 @@ export const DATE_FORMATS = [
 	"DD.MM.YYYY",
 	"DD-MM-YYYY",
 ] as const;
-export type DateFormat = (typeof DATE_FORMATS)[number];
+type DateFormat = (typeof DATE_FORMATS)[number];
 
 export const TIME_FORMATS = ["24h", "12h"] as const;
-export type TimeFormat = (typeof TIME_FORMATS)[number];
+type TimeFormat = (typeof TIME_FORMATS)[number];
 
 export const CURRENCY_CODES = [
 	"EUR",
@@ -21,7 +21,7 @@ export const CURRENCY_CODES = [
 	"NOK",
 	"DKK",
 ] as const;
-export type CurrencyCode = (typeof CURRENCY_CODES)[number];
+type CurrencyCode = (typeof CURRENCY_CODES)[number];
 
 export interface TenantSettings {
 	currency_code: CurrencyCode;

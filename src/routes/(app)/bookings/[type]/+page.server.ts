@@ -30,7 +30,7 @@ export const load: PageServerLoad = async ({ params, parent, url }) => {
 		facilityFilter(bookings.facilityId, fids),
 		gte(bookings.startsAt, sevenDaysAgo),
 		search ? like(bookings.customerName, `%${escapeLike(search)}%`) : undefined,
-	].filter(Boolean);
+	];
 
 	const [countResult, bookingsResult] = await Promise.all([
 		db

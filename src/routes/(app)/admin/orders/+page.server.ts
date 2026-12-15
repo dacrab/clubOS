@@ -21,12 +21,10 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 
 	if (!fids.length) return { orders: [], page, totalPages: 0, search };
 
-	const searchClause = search
-		? ilike(sql`${orders.id}::text`, `${escapeLike(search)}%`)
-		: undefined;
-	const whereClause = searchClause
-		? and(facilityFilter(orders.facilityId, fids), searchClause)
-		: facilityFilter(orders.facilityId, fids);
+	const whereClause = and(
+		facilityFilter(orders.facilityId, fids),
+		search ? ilike(sql`${orders.id}::text`, `${escapeLike(search)}%`) : undefined,
+	);
 
 	const [countResult, ordersResult] = await Promise.all([
 		db.select({ count: sql<number>`count(*)` }).from(orders).where(whereClause),

@@ -7,16 +7,15 @@ type Props = {
 	class?: string;
 	children?: Snippet;
 	align?: "start" | "center" | "end";
-	sideOffset?: number;
 };
 
-let { class: className, children, align = "center", sideOffset = 4 }: Props = $props();
+let { class: className, children, align = "center" }: Props = $props();
 </script>
 
 <PopoverPrimitive.Portal>
 	<PopoverPrimitive.Content
 		{align}
-		{sideOffset}
+		sideOffset={4}
 		class={cn(
 			"popover-anim z-50 w-auto rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-none",
 			className

@@ -21,8 +21,7 @@ export async function requireAdmin(userId: string | null): Promise<AdminCtx | Re
 
 	const m = mems[0];
 	if (!m || (m.role !== "owner" && m.role !== "admin")) return text("Forbidden", 403);
-	const callerRole = m.role === "owner" ? "owner" : "admin";
-	return { tenantId: m.tenantId, callerRole };
+	return { tenantId: m.tenantId, callerRole: m.role };
 }
 
 export function canAssign(caller: MemberRole, target: MemberRole | undefined): boolean {

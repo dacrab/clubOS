@@ -1,12 +1,9 @@
 import * as Sentry from "@sentry/sveltekit";
 
-const SENTRY_DSN = process.env["SENTRY_DSN"];
-const ENV = process.env["VERCEL_ENV"] || process.env["NODE_ENV"] || "development";
-
-if (SENTRY_DSN) {
+if (process.env["SENTRY_DSN"]) {
 	Sentry.init({
-		dsn: SENTRY_DSN,
-		environment: ENV,
+		dsn: process.env["SENTRY_DSN"],
+		environment: process.env["VERCEL_ENV"] || process.env["NODE_ENV"] || "development",
 		tracesSampleRate: 0.1,
 	});
 }

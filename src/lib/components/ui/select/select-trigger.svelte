@@ -1,17 +1,15 @@
 <script lang="ts">
 import { ChevronDown } from "@lucide/svelte";
 import { Select as SelectPrimitive } from "bits-ui";
-import type { Snippet } from "svelte";
 import { cn } from "#lib/utils/cn.js";
 
 type Props = {
 	class?: string;
 	placeholder?: string;
 	selected?: string;
-	children?: Snippet;
 };
 
-let { class: className = "", placeholder = "Select...", selected, children }: Props = $props();
+let { class: className = "", placeholder = "Select...", selected }: Props = $props();
 </script>
 
 <SelectPrimitive.Trigger>
@@ -25,14 +23,8 @@ let { class: className = "", placeholder = "Select...", selected, children }: Pr
 				className
 			)}
 		>
-			<span class={cn("pointer-events-none flex-1 truncate text-left", !selected && !children && "text-muted-foreground")}>
-				{#if children}
-					{@render children()}
-				{:else if selected}
-					{selected}
-				{:else}
-					{placeholder}
-				{/if}
+			<span class={cn("pointer-events-none flex-1 truncate text-left", !selected && "text-muted-foreground")}>
+				{selected || placeholder}
 			</span>
 			<ChevronDown class="h-4 w-4 shrink-0 opacity-50" />
 		</div>

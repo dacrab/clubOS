@@ -27,7 +27,7 @@ let { plans, loading = false, selectedPlan = null, onSelect, variant = "grid" }:
 	<div class="grid gap-6 md:grid-cols-3">
 		{#each plans as plan (plan.id)}
 			{@const Icon = ICONS[plan.icon]}
-			<Card class="relative flex flex-col transition-smooth hover:border-primary {plan.popular ? 'border-primary ring-2 ring-primary/20' : ''}">
+			<Card class="relative flex flex-col hover:border-primary {plan.popular ? 'border-primary ring-2 ring-primary/20' : ''}">
 				{#if plan.popular}
 					<div class="absolute -top-3 left-1/2 -translate-x-1/2">
 						<span class="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">{t("signup.popular")}</span>

@@ -2,15 +2,11 @@
 import { DropdownMenu as DropdownMenuPrimitive } from "bits-ui";
 import type { Snippet } from "svelte";
 
-type Props = {
-	open?: boolean;
-	onOpenChange?: ((open: boolean) => void) | undefined;
-	children?: Snippet;
-};
+type Props = { children?: Snippet };
 
-let { open = $bindable(false), onOpenChange, children }: Props = $props();
+let { children }: Props = $props();
 </script>
 
-<DropdownMenuPrimitive.Root bind:open {...(onOpenChange ? { onOpenChange } : {})}>
+<DropdownMenuPrimitive.Root>
 	{@render children?.()}
 </DropdownMenuPrimitive.Root>

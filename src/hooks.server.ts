@@ -3,7 +3,7 @@ import { redirect } from "@sveltejs/kit";
 import { type Handle, type HandleServerError, sequence } from "@sveltejs/kit/hooks";
 import { withClerkHandler } from "svelte-clerk/server";
 import { getHomeForRole } from "#lib/config/auth.js";
-import { EMPTY_CTX, resolveUserContext } from "#lib/server/auth.js";
+import { resolveUserContext } from "#lib/server/auth.js";
 import { isActive } from "#lib/server/polar.js";
 import { checkRateLimit } from "#lib/server/rate-limiter.js";
 import type { MemberRole } from "#lib/types/database.js";
@@ -54,19 +54,15 @@ const authHandle: Handle = async ({ event, resolve }) => {
 	const { isPublic, isAuthOnly } = classifyRoute(path);
 
 	let cached: App.UserContext | undefined;
-	const getCtx = async (): Promise<App.UserContext> => {
+	const getCtx = async (uid: string): Promise<App.UserContext> => {
 		if (cached) return cached;
-		if (!userId) {
-			cached = EMPTY_CTX;
-			return cached;
-		}
-		cached = await resolveUserContext(userId);
+		cached = await resolveUserContext(uid);
 		event.locals.userCtx = cached;
 		return cached;
 	};
 
 	if (path === "/" && userId) {
-		const { membership } = await getCtx();
+		const { membership } = await getCtx(userId);
 		if (membership?.role) {
 			throw redirect(307, getHomeForRole(membership.role));
 		}
@@ -75,19 +71,24 @@ const authHandle: Handle = async ({ event, resolve }) => {
 	if (isPublic) return resolve(event);
 	if (!userId) throw redirect(307, "/");
 
-	const ctx = await getCtx();
+	const ctx = await getCtx(userId);
 	const role = ctx.membership?.role ?? null;
 	const tenantId = ctx.membership?.tenantId ?? null;
-	const active = isActive(ctx.subscription);
 
 	if (!(tenantId || isAuthOnly)) throw redirect(307, "/onboarding");
-	if (tenantId && !active && !isAuthOnly) throw redirect(307, "/billing");
+	if (tenantId && !isAuthOnly && !isActive(ctx.subscription)) throw redirect(307, "/billing");
 	if (isAuthOnly) return resolve(event);
 
 	requireRole(path, role);
 
 	return resolve(event);
 };
+
+const tooManyRequests = (resetAt: number): Response =>
+	new Response("Too Many Requests", {
+		status: 429,
+		headers: { "retry-after": String(Math.ceil((resetAt - Date.now()) / 1000)) },
+	});
 
 const securityHandle: Handle = async ({ event, resolve }) => {
 	// Last entry of x-forwarded-for is the client IP appended by our own proxy/CDN;
@@ -98,30 +99,15 @@ const securityHandle: Handle = async ({ event, resolve }) => {
 
 	if (event.request.method !== "GET" && event.request.method !== "HEAD") {
 		const result = await checkRateLimit(`write:${ip}`, "burst");
-		if (!result.allowed) {
-			return new Response("Too Many Requests", {
-				status: 429,
-				headers: {
-					"retry-after": String(Math.ceil((result.resetAt - Date.now()) / 1000)),
-				},
-			});
-		}
+		if (!result.allowed) return tooManyRequests(result.resetAt);
 	}
 
 	const result = await checkRateLimit(`read:${ip}`, "minute");
-	if (!result.allowed) {
-		return new Response("Too Many Requests", {
-			status: 429,
-			headers: {
-				"retry-after": String(Math.ceil((result.resetAt - Date.now()) / 1000)),
-			},
-		});
-	}
+	if (!result.allowed) return tooManyRequests(result.resetAt);
 
 	const response = await resolve(event);
 
-	// CSP is configured in vite.config.ts (sveltekit csp, mode 'nonce') so Kit can
-	// inject per-request nonces; we only add the non-CSP hardening headers here.
+	// CSP is configured in vite.config.ts (sveltekit csp, mode 'nonce').
 	response.headers.set("x-content-type-options", "nosniff");
 	response.headers.set("x-frame-options", "DENY");
 	response.headers.set("x-xss-protection", "0");

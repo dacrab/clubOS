@@ -57,10 +57,6 @@ const EventSchema = z.object({
 	data: EventDataSchema.nullish(),
 });
 
-function firstProductId(products: EventData["products"]): string | null {
-	return products?.[0]?.id ?? null;
-}
-
 async function syncSubscription(
 	tenantId: string,
 	args: {
@@ -89,7 +85,7 @@ async function handleCheckoutEvent(data: EventData): Promise<void> {
 	const tenantId = safeTenantId(data.customer_metadata);
 	if (!tenantId) return;
 
-	const productId = firstProductId(data.products);
+	const productId = data.products?.[0]?.id ?? null;
 	const plan = productId ? PLANS_META.find((p) => p.productId === productId) : undefined;
 	await syncSubscription(tenantId, {
 		customerId: data.customer_id ?? undefined,
@@ -135,7 +131,7 @@ function parseEvent(body: string): { type: string | null; data: EventData } | nu
 		return null;
 	}
 	const parsed = EventSchema.safeParse(event);
-	if (!parsed.success) return { type: null, data: {} };
+	if (!parsed.success) return null;
 	return { type: parsed.data.type ?? null, data: parsed.data.data ?? {} };
 }
 
@@ -151,8 +147,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		return Response.json({ error: "Invalid signature" }, { status: 400 });
 	}
 
-	// The signature is verified above, so a malformed body can only be a
-	// Polar-side issue; ack it so Polar does not retry-loop.
+	// The signature is verified above; ack malformed bodies so Polar does not retry-loop.
 	const event = parseEvent(body);
 	if (!event) return Response.json({ received: true });
 

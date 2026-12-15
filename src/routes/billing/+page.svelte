@@ -14,12 +14,9 @@ let selectedPlan = $state<PlanId | null>(null);
 
 async function handleSelect(planId: PlanId) {
 	selectedPlan = planId;
-	const plan = data.plans.find((p: { id: PlanId }) => p.id === planId);
-	if (!plan) return;
-
 	loading = true;
 	try {
-		window.location.href = await startCheckout(plan.id);
+		window.location.href = await startCheckout(planId);
 	} catch (err) {
 		toast.error(err instanceof Error ? err.message : t("common.error"));
 		loading = false;

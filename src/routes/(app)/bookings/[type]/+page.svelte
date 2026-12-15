@@ -7,4 +7,4 @@ const { data } = $props();
 const icon = $derived(data.type === "birthday" ? Cake : CircleDot);
 </script>
 
-<BookingPage type={data.type} bookings={data.bookings} user={data.user} {icon} page={data.page} totalPages={data.totalPages} search={data.search} />
+<BookingPage type={data.type} bookings={data.bookings} {icon} page={data.page} totalPages={data.totalPages} search={data.search} />

@@ -7,27 +7,18 @@ import { POLAR_ACCESS_TOKEN } from "$app/env/private";
 
 const POLAR_BASE = "https://api.polar.sh/v1";
 
-function toTimestamp(value: Date | string | null): number | null {
+function toTimestamp(value: Date | null): number | null {
 	if (!value) return null;
-	const ms = typeof value === "string" ? new Date(value).getTime() : value.getTime();
+	const ms = value.getTime();
 	return Number.isNaN(ms) ? null : ms;
 }
 
-function polarToken(): string {
-	const token = POLAR_ACCESS_TOKEN;
-	if (!token) throw new Error("POLAR_ACCESS_TOKEN is not set");
-	return token;
-}
-
-let _polarHeaders: Record<string, string> | undefined;
-function polarHeaders(): Record<string, string> {
-	if (!_polarHeaders) {
-		_polarHeaders = {
-			Authorization: `Bearer ${polarToken()}`,
-			"Content-Type": "application/json",
-		};
-	}
-	return _polarHeaders;
+function polarHeaders(json = false): Record<string, string> {
+	if (!POLAR_ACCESS_TOKEN) throw new Error("POLAR_ACCESS_TOKEN is not set");
+	return {
+		Authorization: `Bearer ${POLAR_ACCESS_TOKEN}`,
+		...(json ? { "Content-Type": "application/json" } : {}),
+	};
 }
 
 const PolarErrorSchema = z.object({
@@ -51,13 +42,13 @@ async function polarRequest(path: string, init: RequestInit): Promise<unknown> {
 function polarPost(path: string, body: Record<string, unknown>): Promise<unknown> {
 	return polarRequest(path, {
 		method: "POST",
-		headers: polarHeaders(),
+		headers: polarHeaders(true),
 		body: JSON.stringify(body),
 	});
 }
 
 function polarGet(path: string): Promise<unknown> {
-	return polarRequest(path, { headers: { Authorization: `Bearer ${polarToken()}` } });
+	return polarRequest(path, { headers: polarHeaders() });
 }
 
 // Polar's success payloads are external contracts; validate instead of casting.
@@ -141,27 +132,17 @@ export async function upsertSubscription(args: {
 }): Promise<void> {
 	const { tenantId, customerId, subscriptionId, status, planName, currentPeriodEnd, trialEnd } =
 		args;
-	const db = getDb();
-	await db
+	const values = {
+		tenantId,
+		polarCustomerId: customerId,
+		polarSubscriptionId: subscriptionId,
+		status,
+		planName,
+		currentPeriodEnd: currentPeriodEnd ? new Date(currentPeriodEnd) : null,
+		trialEnd: trialEnd ? new Date(trialEnd) : null,
+	};
+	await getDb()
 		.insert(subscriptions)
-		.values({
-			tenantId,
-			polarCustomerId: customerId,
-			polarSubscriptionId: subscriptionId,
-			status: validateStatus(status),
-			planName,
-			currentPeriodEnd: currentPeriodEnd ? new Date(currentPeriodEnd) : null,
-			trialEnd: trialEnd ? new Date(trialEnd) : null,
-		})
-		.onConflictDoUpdate({
-			target: subscriptions.tenantId,
-			set: {
-				polarCustomerId: customerId,
-				polarSubscriptionId: subscriptionId,
-				status: validateStatus(status),
-				planName,
-				currentPeriodEnd: currentPeriodEnd ? new Date(currentPeriodEnd) : null,
-				trialEnd: trialEnd ? new Date(trialEnd) : null,
-			},
-		});
+		.values(values)
+		.onConflictDoUpdate({ target: subscriptions.tenantId, set: values });
 }

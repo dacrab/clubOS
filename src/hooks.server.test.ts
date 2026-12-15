@@ -7,13 +7,6 @@ const { mockResolveUserContext } = vi.hoisted(() => ({
 
 vi.mock("#lib/server/auth.js", () => ({
 	resolveUserContext: mockResolveUserContext,
-	EMPTY_CTX: {
-		membership: null,
-		profile: null,
-		tenant: null,
-		subscription: null,
-		activeSession: null,
-	},
 }));
 
 vi.mock("#lib/server/polar.js", () => ({
@@ -56,14 +49,6 @@ describe("hooks.server", () => {
 		request: new Request(`http://localhost${pathname}`),
 		locals,
 		getClientAddress: () => "127.0.0.1",
-		fetch: vi.fn(),
-		cookies: { get: vi.fn(), getAll: vi.fn(), set: vi.fn(), delete: vi.fn(), serialize: vi.fn() },
-		isDataRequest: false,
-		isSubRequest: false,
-		params: {},
-		platform: {},
-		route: { id: null },
-		setHeaders: vi.fn(),
 	});
 
 	const setupAuth = (userId: string | null, ctx?: unknown) => {

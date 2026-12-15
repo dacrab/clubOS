@@ -34,34 +34,20 @@ type Props = {
 	categories?: CategoryPartial[];
 	activeSession: { id: string } | null;
 	user: { id: string; tenantId: string | null; facilityId: string | null };
-	onOpenChange?: ((open: boolean) => void) | undefined;
 };
 
-let {
-	open = $bindable(),
-	products,
-	categories = [],
-	activeSession,
-	user,
-	onOpenChange,
-}: Props = $props();
+let { open = $bindable(), products, categories = [], activeSession, user }: Props = $props();
 
 let selectedCategory = $state<string | null>(null);
 let cart = $state<CartItem[]>([]);
 let couponCount = $state(0);
 let searchQuery = $state("");
 let processing = $state(false);
-let lastOrderId = $state<string | null>(null);
 let lastOrderData = $state<ReceiptData | null>(null);
 let showCart = $state(false);
 
 function close() {
 	open = false;
-	onOpenChange?.(false);
-}
-
-function handlePrintReceipt(): void {
-	if (lastOrderData) printReceipt(lastOrderData);
 }
 
 const COUPON_VALUE = $derived(globalSettings.current.coupons_value);
@@ -115,7 +101,7 @@ function addToCart(product: Product) {
 	if (existing) existing.quantity++;
 	else cart.push({ product, quantity: 1, isTreat: false });
 	cart = [...cart];
-	lastOrderId = null;
+	lastOrderData = null;
 }
 
 function updateQuantity(idx: number, delta: number) {
@@ -138,7 +124,7 @@ function toggleTreat(idx: number) {
 function clearCart() {
 	cart = [];
 	couponCount = 0;
-	lastOrderId = null;
+	lastOrderData = null;
 }
 
 async function submitOrder(): Promise<void> {
@@ -165,10 +151,10 @@ async function submitOrder(): Promise<void> {
 			},
 		});
 
-		lastOrderId = result.id;
-		lastOrderData = { items: [...cart], total, discount, couponCount, orderId: result.id };
+		const receipt = { items: [...cart], total, discount, couponCount, orderId: result.id };
 		toast.success(t("common.success"));
 		clearCart();
+		lastOrderData = receipt;
 		showCart = false;
 		await refreshAll();
 	} catch (err) {
@@ -179,7 +165,7 @@ async function submitOrder(): Promise<void> {
 }
 </script>
 
-<Dialog bind:open {onOpenChange}>
+<Dialog bind:open>
 	<DialogContent class="max-w-[100vw] w-full h-[100dvh] max-h-[100dvh] md:max-w-[95vw] md:h-[95vh] md:max-h-[95vh] flex flex-col p-0 gap-0 rounded-none md:rounded-lg [&>button]:hidden">
 		<header class="flex-between px-4 py-3 border-b bg-background shrink-0">
 			<div class="flex-center gap-3">
@@ -447,7 +433,7 @@ async function submitOrder(): Promise<void> {
 					</div>
 				{/if}
 
-				{#if lastOrderId}
+				{#if lastOrderData}
 					<div class="p-4 bg-green-50 dark:bg-green-950/50 border-t border-green-200 dark:border-green-800">
 						<div class="flex-between">
 							<div class="flex-center gap-2 text-green-600 dark:text-green-400">
@@ -456,10 +442,10 @@ async function submitOrder(): Promise<void> {
 								</div>
 								<div>
 									<p class="font-bold">{t("common.success")}</p>
-									<p class="text-xs opacity-70">#{shortId(lastOrderId)}</p>
+									<p class="text-xs opacity-70">#{shortId(lastOrderData.orderId)}</p>
 								</div>
 							</div>
-							<Button variant="outline" size="sm" onclick={handlePrintReceipt}>
+							<Button variant="outline" size="sm" onclick={() => lastOrderData && printReceipt(lastOrderData)}>
 								<Printer class="icon-sm mr-1" />{t("orders.printReceipt")}
 							</Button>
 						</div>

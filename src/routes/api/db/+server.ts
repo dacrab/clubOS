@@ -19,7 +19,7 @@ import {
 } from "#lib/schemas.js";
 import { resolveUserContext } from "#lib/server/auth.js";
 import { mapDbError } from "#lib/server/db-errors.js";
-import type { DbAction, MemberRole } from "#lib/types/database.js";
+import { type DbAction, MEMBER_ROLES, type MemberRole } from "#lib/types/database.js";
 import { escapeLike } from "#lib/utils/helpers.js";
 import type { RequestHandler } from "./$types";
 
@@ -36,20 +36,17 @@ function idFrom(filter: Record<string, unknown> | undefined): string | null {
 	return typeof id === "string" && UUID_RE.test(id) ? id : null;
 }
 
-type UserContext = Awaited<ReturnType<typeof resolveUserContext>>;
-
 type ActionContext = {
 	db: DbClient;
 	userId: string;
 	facilityId: string;
-	ctx: UserContext;
+	ctx: Awaited<ReturnType<typeof resolveUserContext>>;
 	data: Record<string, unknown> | undefined;
 	filter: Record<string, unknown> | undefined;
 };
 
 const invalidRequest = () => Response.json({ error: "Invalid request" }, { status: 400 });
 
-// ── Products ──
 async function handleProductsInsert(a: ActionContext): Promise<Response> {
 	const parsed = ProductFormSchema.safeParse(a.data);
 	if (!parsed.success) return invalidRequest();
@@ -101,7 +98,6 @@ async function handleProductsSearch(a: ActionContext): Promise<Response> {
 	return Response.json(rows);
 }
 
-// ── Categories ──
 async function handleCategoriesInsert(a: ActionContext): Promise<Response> {
 	const parsed = CategoryFormSchema.safeParse(a.data);
 	if (!parsed.success) return invalidRequest();
@@ -149,7 +145,6 @@ async function handleCategoriesDelete(a: ActionContext): Promise<Response> {
 	return Response.json({ success: true });
 }
 
-// ── Bookings ──
 async function handleBookingsInsert(a: ActionContext): Promise<Response> {
 	const parsed = BookingFormSchema.safeParse(a.data);
 	if (!parsed.success) return invalidRequest();
@@ -188,9 +183,7 @@ async function handleBookingsDelete(a: ActionContext): Promise<Response> {
 }
 
 async function handleBookingsCheckConflict(a: ActionContext): Promise<Response> {
-	// UI pre-check only; the hard guarantee is the bookings_no_overlap
-	// exclusion constraint (drizzle/0004), with the tx re-check in
-	// `bookings.insert` as defense-in-depth.
+	// UI pre-check only; bookings_no_overlap enforces the invariant in the DB.
 	const conflictFilter = BookingConflictFilterSchema.safeParse(a.filter);
 	if (!conflictFilter.success) return invalidRequest();
 	const bookingType = conflictFilter.data.type ?? "event";
@@ -210,7 +203,6 @@ async function handleBookingsCheckConflict(a: ActionContext): Promise<Response> 
 	return Response.json({ conflict: Number(conf[0]?.count ?? 0) > 0 });
 }
 
-// ── Register Sessions ──
 async function handleRegisterSessionsInsert(a: ActionContext): Promise<Response> {
 	const parsed = RegisterSessionOpenSchema.safeParse(a.data);
 	if (!parsed.success) return invalidRequest();
@@ -257,7 +249,6 @@ async function handleRegisterSessionsClose(a: ActionContext): Promise<Response> 
 	return forbidden();
 }
 
-// ── Orders ──
 type OrderLineItem = {
 	productId: string;
 	productName: string;
@@ -372,10 +363,9 @@ async function handleOrdersCreate(a: ActionContext): Promise<Response> {
 		return created;
 	});
 
-	return Response.json(order ?? null);
+	return Response.json(order);
 }
 
-const STAFF_ROLES = ["owner", "admin", "manager", "staff"] as const;
 const ADMIN_ROLES = ["owner", "admin"] as const;
 const MANAGER_ROLES = ["owner", "admin", "manager"] as const;
 
@@ -386,7 +376,7 @@ const ACTIONS: Record<
 	"products.insert": { roles: ADMIN_ROLES, handle: handleProductsInsert },
 	"products.update": { roles: ADMIN_ROLES, handle: handleProductsUpdate },
 	"products.delete": { roles: ADMIN_ROLES, handle: handleProductsDelete },
-	"products.search": { roles: STAFF_ROLES, handle: handleProductsSearch },
+	"products.search": { roles: MEMBER_ROLES, handle: handleProductsSearch },
 	"categories.insert": { roles: ADMIN_ROLES, handle: handleCategoriesInsert },
 	"categories.update": { roles: ADMIN_ROLES, handle: handleCategoriesUpdate },
 	"categories.delete": { roles: ADMIN_ROLES, handle: handleCategoriesDelete },
@@ -394,9 +384,9 @@ const ACTIONS: Record<
 	"bookings.update": { roles: MANAGER_ROLES, handle: handleBookingsUpdate },
 	"bookings.delete": { roles: MANAGER_ROLES, handle: handleBookingsDelete },
 	"bookings.checkConflict": { roles: MANAGER_ROLES, handle: handleBookingsCheckConflict },
-	"registerSessions.insert": { roles: STAFF_ROLES, handle: handleRegisterSessionsInsert },
-	"registerSessions.close": { roles: STAFF_ROLES, handle: handleRegisterSessionsClose },
-	"orders.create": { roles: STAFF_ROLES, handle: handleOrdersCreate },
+	"registerSessions.insert": { roles: MEMBER_ROLES, handle: handleRegisterSessionsInsert },
+	"registerSessions.close": { roles: MEMBER_ROLES, handle: handleRegisterSessionsClose },
+	"orders.create": { roles: MEMBER_ROLES, handle: handleOrdersCreate },
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {

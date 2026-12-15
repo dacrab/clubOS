@@ -1,16 +1,16 @@
-import type { MemberRole, SubscriptionStatus } from "#lib/types/database.js";
+import type { MemberRole } from "#lib/types/database.js";
 
 export interface MockUser {
 	id: string;
 	email: string;
 	role?: MemberRole;
 }
-export interface MockTenant {
+interface MockTenant {
 	id: string;
 	name: string;
 	slug: string;
 }
-export interface MockMembership {
+interface MockMembership {
 	userId: string;
 	tenantId: string;
 	facilityId: string | null;
@@ -56,48 +56,4 @@ export const createMockRequest = (
 		headers: { "Content-Type": "application/json", ...headers },
 		...(body && method !== "GET" ? { body: JSON.stringify(body) } : {}),
 	});
-};
-
-interface ClerkMockConfig {
-	user?: MockUser | null | undefined;
-	memberships?: MockMembership[];
-	subscriptions?: {
-		tenantId: string;
-		status: SubscriptionStatus;
-		trialEnd?: Date | undefined;
-		currentPeriodEnd?: Date | undefined;
-	}[];
-	tenants?: MockTenant[];
-}
-
-export const createMockLocals = (config: ClerkMockConfig = {}): Record<string, unknown> => {
-	const { user, memberships = [], subscriptions = [], tenants = [] } = config;
-	const primary = memberships[0];
-	const tenant = primary ? (tenants.find((t) => t.id === primary.tenantId) ?? null) : null;
-	const subscription = primary
-		? (subscriptions.find((s) => s.tenantId === primary.tenantId) ?? null)
-		: null;
-	const ctx =
-		user && primary
-			? {
-					membership: {
-						userId: primary.userId,
-						role: primary.role,
-						tenantId: primary.tenantId,
-						facilityId: primary.facilityId,
-						isPrimary: primary.isPrimary,
-					},
-					subscription: subscription
-						? {
-								status: subscription.status,
-								trialEnd: subscription.trialEnd?.toISOString() ?? null,
-								currentPeriodEnd: subscription.currentPeriodEnd?.toISOString() ?? null,
-							}
-						: null,
-					tenant: tenant ? { id: tenant.id, name: tenant.name, settings: {} } : null,
-					profile: { fullName: "Test User" },
-					activeSession: null,
-				}
-			: null;
-	return { userId: user?.id ?? null, userCtx: ctx };
 };

@@ -8,25 +8,17 @@ import { cn } from "#lib/utils/cn.js";
 type Props = {
 	value?: DateValue | undefined;
 	placeholder?: DateValue | undefined;
-	class?: string;
-	weekdayFormat?: "narrow" | "short" | "long";
 	onValueChange?: ((value: DateValue | undefined) => void) | undefined;
 };
 
-let {
-	value = $bindable(),
-	placeholder = $bindable(),
-	class: className,
-	weekdayFormat = "short",
-	onValueChange,
-}: Props = $props();
+let { value = $bindable(), placeholder = $bindable(), onValueChange }: Props = $props();
 </script>
 
 <CalendarPrimitive.Root
 	{...(value !== undefined ? { value } : {})}
 	{...(placeholder !== undefined ? { placeholder } : {})}
-	{weekdayFormat}
-	class={cn("p-3", className)}
+	weekdayFormat="short"
+	class="p-3"
 	{...(onValueChange ? { onValueChange } : {})}
 	type="single"
 >

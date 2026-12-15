@@ -2,7 +2,7 @@ import type { z } from "zod";
 import type { DbAction } from "#lib/types/database.js";
 import { isRecord } from "./helpers";
 
-export interface ApiOptions {
+interface ApiOptions {
 	data?: Record<string, unknown>;
 	filter?: Record<string, unknown>;
 	signal?: AbortSignal;

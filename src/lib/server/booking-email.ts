@@ -23,7 +23,7 @@ export async function handleBookingEmail(
 	const origin = ORIGIN || new URL(request.url).origin;
 
 	return sendBookingEmail(
-		parsed.data.id,
+		verified.booking,
 		origin,
 		email.subjectPrefix,
 		email.heading,

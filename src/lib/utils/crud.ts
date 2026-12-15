@@ -4,16 +4,13 @@ import { refreshAll } from "$app/navigation";
 
 type Result = { error?: unknown };
 
-export async function runCrud(
-	fn: () => Result | Promise<Result | undefined>,
-	options?: { skipInvalidate?: boolean },
-): Promise<boolean> {
+export async function runCrud(fn: () => Result | Promise<Result | undefined>): Promise<boolean> {
 	try {
 		const result = await fn();
 		if (result?.error)
 			throw result.error instanceof Error ? result.error : new Error(String(result.error));
 		toast.success(t("common.success"));
-		if (!options?.skipInvalidate) await refreshAll();
+		await refreshAll();
 		return true;
 	} catch (err) {
 		toast.error(err instanceof Error ? err.message : t("common.error"));

@@ -26,7 +26,6 @@ type Props = {
 	enableTime?: boolean;
 	disabled?: boolean;
 	class?: string;
-	onchange?: (value: string) => void;
 };
 
 let {
@@ -35,7 +34,6 @@ let {
 	enableTime = false,
 	disabled = false,
 	class: className,
-	onchange,
 }: Props = $props();
 
 let open = $state(false);
@@ -88,20 +86,12 @@ function formatOutput(date: DateValue | undefined, h: string, m: string): string
 }
 
 function handleDateSelect(newDate: DateValue | undefined) {
-	const newValue = formatOutput(newDate, hours, minutes);
-	value = newValue;
-	onchange?.(newValue);
-	if (!enableTime) {
-		open = false;
-	}
+	value = formatOutput(newDate, hours, minutes);
+	if (!enableTime) open = false;
 }
 
 function handleTimeChange() {
-	if (calendarValue) {
-		const newValue = formatOutput(calendarValue, hours, minutes);
-		value = newValue;
-		onchange?.(newValue);
-	}
+	if (calendarValue) value = formatOutput(calendarValue, hours, minutes);
 }
 
 function handleApply() {

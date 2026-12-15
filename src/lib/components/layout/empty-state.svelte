@@ -1,20 +1,18 @@
 <script lang="ts">
 import { Package } from "@lucide/svelte";
 import type { Snippet } from "svelte";
-import { cn } from "#lib/utils/cn.js";
 
 type Props = {
 	title: string;
 	description?: string;
 	icon?: typeof Package;
-	class?: string;
 	actions?: Snippet;
 };
 
-let { title, description, icon: Icon = Package, class: className = "", actions }: Props = $props();
+let { title, description, icon: Icon = Package, actions }: Props = $props();
 </script>
 
-<div class={cn("flex flex-col items-center justify-center py-12 text-center", className)}>
+<div class="flex flex-col items-center justify-center py-12 text-center">
 	<div class="mb-4 rounded-full bg-muted p-4">
 		<Icon class="h-8 w-8 text-muted-foreground" />
 	</div>

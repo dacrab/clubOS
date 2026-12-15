@@ -9,7 +9,7 @@ import { parseTenantSettings } from "#lib/schemas.js";
 import { resolveFacilityIds } from "#lib/server/scope.js";
 import { MEMBER_ROLES } from "#lib/types/database.js";
 
-export const EMPTY_CTX: App.UserContext = {
+const EMPTY_CTX: App.UserContext = {
 	membership: null,
 	profile: null,
 	tenant: null,

@@ -54,17 +54,10 @@ export const load: PageServerLoad = async ({ parent }) => {
 			.orderBy(categories.name),
 		Promise.all([
 			db
-				.select({ total: sql<string>`COALESCE(SUM(total_amount), '0')` })
-				.from(orders)
-				.where(
-					and(
-						facilityFilter(orders.facilityId, fids),
-						gte(orders.createdAt, todayStart),
-						lte(orders.createdAt, todayEnd),
-					),
-				),
-			db
-				.select({ count: sql<number>`count(*)::int` })
+				.select({
+					total: sql<string>`COALESCE(SUM(total_amount), '0')`,
+					count: sql<number>`count(*)::int`,
+				})
 				.from(orders)
 				.where(
 					and(
@@ -137,8 +130,7 @@ export const load: PageServerLoad = async ({ parent }) => {
 	]);
 
 	const [
-		todayRev,
-		todayOrd,
+		todayRow,
 		lowStock,
 		activeUsers,
 		bestSellers,
@@ -151,8 +143,8 @@ export const load: PageServerLoad = async ({ parent }) => {
 
 	return {
 		stats: {
-			todayRevenue: Number(todayRev[0]?.total ?? 0),
-			todayOrders: todayOrd[0]?.count ?? 0,
+			todayRevenue: Number(todayRow[0]?.total ?? 0),
+			todayOrders: todayRow[0]?.count ?? 0,
 			lowStockCount: lowStock[0]?.count ?? 0,
 			activeUsers: activeUsers[0]?.count ?? 0,
 		},

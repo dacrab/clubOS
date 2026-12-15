@@ -16,8 +16,6 @@ interface RateLimitStore {
 	hit(key: string, windowMs: number): Promise<Hit>;
 }
 
-// ── Memory store ──
-
 const memStore = new Map<string, Hit>();
 let lastCleanup = Date.now();
 
@@ -44,8 +42,6 @@ const memoryStore: RateLimitStore = {
 		return entry;
 	},
 };
-
-// ── Upstash store ──
 
 let upstashWarned = false;
 
@@ -84,8 +80,6 @@ const upstashStore: RateLimitStore = {
 		return { count, resetAt: pttl > 0 ? now + pttl : now + windowMs };
 	},
 };
-
-// ── Public API ──
 
 function getStore(): RateLimitStore {
 	if (UPSTASH_REDIS_REST_URL && UPSTASH_REDIS_REST_TOKEN) {

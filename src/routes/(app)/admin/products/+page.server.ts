@@ -60,10 +60,10 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 		.orderBy(categories.name);
 
 	const search = url.searchParams.get("search");
-	const searchClause = search ? like(products.name, `%${escapeLike(search)}%`) : undefined;
-	const whereClause = searchClause
-		? and(facilityFilter(products.facilityId, fids), searchClause)
-		: facilityFilter(products.facilityId, fids);
+	const whereClause = and(
+		facilityFilter(products.facilityId, fids),
+		search ? like(products.name, `%${escapeLike(search)}%`) : undefined,
+	);
 
 	const countResult = await db
 		.select({ count: sql<number>`count(*)` })

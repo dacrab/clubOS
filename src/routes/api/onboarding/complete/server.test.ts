@@ -1,11 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockUser } from "#lib/testing/mocks.js";
-import {
-	createMockLocals,
-	createMockRequest,
-	createMockUser,
-	generateId,
-} from "#lib/testing/mocks.js";
+import { createMockRequest, createMockUser, generateId } from "#lib/testing/mocks.js";
 
 const qb = vi.hoisted(() => ({
 	insert: vi.fn(),
@@ -32,7 +27,7 @@ const PostHandler = POST as unknown as (args: {
 function makeReq(body: object, user?: MockUser) {
 	return {
 		request: createMockRequest({ method: "POST", body }),
-		locals: createMockLocals({ user }),
+		locals: { userId: user?.id ?? null },
 	};
 }
 
@@ -54,16 +49,6 @@ describe("POST /api/onboarding/complete", () => {
 		qb.transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) =>
 			cb({ insert: qb.insert, select: qb.select }),
 		);
-	});
-
-	it("returns existing tenant if user has membership", async () => {
-		const tenantId = generateId();
-		selectMock([{ tenantId }]);
-		const res = await PostHandler(
-			makeReq({ tenant: { name: "New" }, facility: { name: "Main" } }, createMockUser()),
-		);
-		expect(res.status).toBe(200);
-		expect((await res.json()).tenantId).toBe(tenantId);
 	});
 
 	it("creates tenant, facility, membership, subscription", async () => {

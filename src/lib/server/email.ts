@@ -1,6 +1,4 @@
-import { eq } from "drizzle-orm";
-import { getDb } from "#lib/db/client.js";
-import { bookings } from "#lib/db/schema/bookings.js";
+import type { bookings } from "#lib/db/schema/bookings.js";
 import { generateBookingToken } from "#lib/server/token.js";
 import { DEFAULT_TIMEZONE } from "#lib/types/database.js";
 import { escapeHtml } from "#lib/utils/html.js";
@@ -8,17 +6,7 @@ import { EMAIL_FROM, RESEND_API_KEY } from "$app/env/private";
 
 const FROM = EMAIL_FROM || "ClubOS <bookings@clubos.app>";
 
-function canSendEmail(): boolean {
-	return !!RESEND_API_KEY;
-}
-
-function requireEmailKey(): string {
-	if (!RESEND_API_KEY) throw new Error("Missing RESEND_API_KEY env var — emails are disabled");
-	return RESEND_API_KEY;
-}
-
-async function sendEmail(to: string, subject: string, html: string): Promise<void> {
-	const apiKey = requireEmailKey();
+async function sendEmail(apiKey: string, to: string, subject: string, html: string): Promise<void> {
 	const res = await fetch("https://api.resend.com/emails", {
 		method: "POST",
 		headers: {
@@ -72,20 +60,15 @@ ${cta}
 }
 
 export async function sendBookingEmail(
-	bookingId: string,
+	booking: typeof bookings.$inferSelect,
 	origin: string,
 	subjectPrefix: string,
 	heading: string,
 	ctaLabel: string,
 ): Promise<Response> {
-	if (!canSendEmail()) {
+	if (!RESEND_API_KEY) {
 		return Response.json({ sent: false, reason: "RESEND_API_KEY not configured" });
 	}
-
-	const db = getDb();
-	const rows = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
-	const booking = rows[0];
-	if (!booking) return Response.json({ sent: false, reason: "Booking not found" }, { status: 404 });
 
 	if (!booking.customerEmail) {
 		return Response.json({ sent: false, reason: "No customer email on booking" });
@@ -94,6 +77,7 @@ export async function sendBookingEmail(
 	const manageUrl = `${origin}/booking/${booking.id}/manage?token=${generateBookingToken(booking.id)}`;
 
 	await sendEmail(
+		RESEND_API_KEY,
 		booking.customerEmail,
 		`${subjectPrefix} — ${booking.customerName}`,
 		buildBookingEmailHtml(

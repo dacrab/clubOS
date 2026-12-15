@@ -1,18 +1,16 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
-import { cn } from "#lib/utils/cn.js";
 
 type Props = {
 	title: string;
 	description?: string;
-	class?: string;
 	actions?: Snippet;
 };
 
-let { title, description, class: className = "", actions }: Props = $props();
+let { title, description, actions }: Props = $props();
 </script>
 
-<div class={cn("flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between", className)}>
+<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 	<div class="space-y-1">
 		<h1 class="text-2xl font-bold tracking-tight">{title}</h1>
 		{#if description}

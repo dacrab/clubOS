@@ -16,7 +16,7 @@ let { showLabel = false }: Props = $props();
 	<DropdownMenuTrigger>
 		<Globe class="h-4 w-4" />
 	</DropdownMenuTrigger>
-	<DropdownMenuContent align="end">
+	<DropdownMenuContent>
 		{#if showLabel}
 			<DropdownMenuLabel>{t("settings.language")}</DropdownMenuLabel>
 			<DropdownMenuSeparator />

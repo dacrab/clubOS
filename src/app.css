@@ -120,7 +120,7 @@
 }
 
 @layer components {
-	/* Public page root wrapper (login, signup, reset, billing, onboarding) */
+	/* Public page root wrapper (login, signup, billing, onboarding) */
 	.page-public {
 		@apply flex min-h-screen flex-col bg-background;
 	}

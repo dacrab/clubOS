@@ -23,38 +23,42 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!canAssign(ctx.callerRole, role))
 		return new Response("Cannot assign higher privileges", { status: 403 });
 
-	const client = clerkClient;
-	const clerkUser = await client.users.createUser({
+	const clerkUser = await clerkClient.users.createUser({
 		emailAddress: [email],
 		password,
 		publicMetadata: { role },
 	});
 
-	await getDb().insert(users).values({ id: clerkUser.id, fullName }).onConflictDoNothing();
-
-	await getDb().insert(memberships).values({
+	const db = getDb();
+	await db.insert(users).values({ id: clerkUser.id, fullName }).onConflictDoNothing();
+	await db.insert(memberships).values({
 		userId: clerkUser.id,
 		tenantId: ctx.tenantId,
-		role: role,
+		role,
 		isPrimary: true,
 	});
 
 	return Response.json({ id: clerkUser.id });
 };
 
+async function inTenant(userId: string, tenantId: string): Promise<boolean> {
+	const rows = await getDb()
+		.select({ tenantId: memberships.tenantId })
+		.from(memberships)
+		.where(and(eq(memberships.userId, userId), eq(memberships.tenantId, tenantId)))
+		.limit(1);
+	return rows.length > 0;
+}
+
 async function updateUser(
 	id: string,
 	ctx: AdminCtx,
 	data: z.infer<typeof AdminUserUpdateSchema>,
 ): Promise<Response> {
-	const db = getDb();
-	const mems = await db
-		.select({ tenantId: memberships.tenantId })
-		.from(memberships)
-		.where(and(eq(memberships.userId, id), eq(memberships.tenantId, ctx.tenantId)))
-		.limit(1);
-	if (!mems[0]) return new Response("User not found in your tenant", { status: 404 });
+	if (!(await inTenant(id, ctx.tenantId)))
+		return new Response("User not found in your tenant", { status: 404 });
 
+	const db = getDb();
 	const { fullName, role, password } = data;
 	if (role && !canAssign(ctx.callerRole, role))
 		return new Response("Cannot assign higher privileges", { status: 403 });
@@ -88,14 +92,8 @@ export const DELETE: RequestHandler = async ({ request, locals }) => {
 	const parsed = AdminUserDeleteSchema.safeParse(await request.json().catch(() => ({})));
 	if (!parsed.success) return new Response("Missing id", { status: 400 });
 
-	const db = getDb();
-	const mems = await db
-		.select({ tenantId: memberships.tenantId })
-		.from(memberships)
-		.where(and(eq(memberships.userId, parsed.data.id), eq(memberships.tenantId, ctx.tenantId)))
-		.limit(1);
-
-	if (!mems[0]) return new Response("User not found in your tenant", { status: 404 });
+	if (!(await inTenant(parsed.data.id, ctx.tenantId)))
+		return new Response("User not found in your tenant", { status: 404 });
 
 	await clerkClient.users.deleteUser(parsed.data.id);
 	return new Response(null, { status: 204 });

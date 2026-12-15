@@ -27,7 +27,13 @@ import Textarea from "#lib/components/ui/textarea/textarea.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import { BookingConflictResponseSchema, BookingInsertResponseSchema } from "#lib/schemas.js";
 import { settings } from "#lib/state/settings.svelte.js";
-import type { Booking, BookingDetails, BookingStatus, BookingType } from "#lib/types/database.js";
+import {
+	BOOKING_STATUSES,
+	type Booking,
+	type BookingDetails,
+	type BookingStatus,
+	type BookingType,
+} from "#lib/types/database.js";
 import { api, apiVoid } from "#lib/utils/api.js";
 import { runCrud } from "#lib/utils/crud.js";
 import { fmtDate, formatDateTimeLocal, tomorrowAt } from "#lib/utils/format.js";
@@ -36,7 +42,6 @@ import { getBookingStatusBadgeVariant } from "#lib/utils/helpers.js";
 type Props = {
 	type: BookingType;
 	bookings: Booking[];
-	user: { id: string; tenantId: string | null; facilityId: string | null };
 	icon?: typeof Package;
 	page?: number;
 	totalPages?: number;
@@ -66,11 +71,11 @@ type FormData = {
 	field_number: string;
 	num_players: number;
 };
-let formData = $state<FormData>({
+const blankForm = (startsAt = ""): FormData => ({
 	customerName: "",
 	customerPhone: "",
 	customerEmail: "",
-	startsAt: "",
+	startsAt,
 	notes: "",
 	status: "confirmed",
 	num_children: 1,
@@ -78,6 +83,7 @@ let formData = $state<FormData>({
 	field_number: "1",
 	num_players: FOOTBALL_PLAYERS.default,
 });
+let formData = $state<FormData>(blankForm());
 
 function openDialog(item?: Booking) {
 	editingItem = item ?? null;
@@ -97,19 +103,7 @@ function openDialog(item?: Booking) {
 		};
 	} else {
 		const defaultHour = isBirthday ? DEFAULT_HOUR.birthday : DEFAULT_HOUR.football;
-		const startsAt = formatDateTimeLocal(tomorrowAt(defaultHour));
-		formData = {
-			customerName: "",
-			customerPhone: "",
-			customerEmail: "",
-			startsAt,
-			notes: "",
-			status: "confirmed",
-			num_children: 1,
-			num_adults: 0,
-			field_number: "1",
-			num_players: FOOTBALL_PLAYERS.default,
-		};
+		formData = blankForm(formatDateTimeLocal(tomorrowAt(defaultHour)));
 	}
 	showDialog = true;
 }
@@ -123,7 +117,7 @@ async function checkConflict(startsAt: Date, endsAt: Date): Promise<boolean> {
 			...(editingItem ? { excludeId: editingItem.id } : {}),
 		},
 	});
-	return Boolean(result.conflict);
+	return result.conflict;
 }
 
 async function handleSave(): Promise<void> {
@@ -165,7 +159,7 @@ async function handleSave(): Promise<void> {
 				return {};
 			}
 			const result = await api("bookings.insert", BookingInsertResponseSchema, { data: payload });
-			newId = result.id ?? null;
+			newId = result.id;
 			return {};
 		});
 		if (ok) {
@@ -331,7 +325,7 @@ async function confirmDelete(): Promise<void> {
 			<Select bind:value={formData.status}>
 				<SelectTrigger selected={t(`bookings.status.${formData.status}`)} />
 				<SelectContent>
-					{#each ["pending", "confirmed", "canceled", "completed", "no_show"] as status (status)}
+					{#each BOOKING_STATUSES as status (status)}
 						<SelectItem value={status}>{t(`bookings.status.${status}`)}</SelectItem>
 					{/each}
 				</SelectContent>

@@ -21,14 +21,18 @@ import Table, {
 	TableRow,
 } from "#lib/components/ui/table/table.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
-import type { MemberRole, UserForm, UserView } from "#lib/types/database.js";
+import {
+	MEMBER_ROLES,
+	type MemberRole,
+	type UserForm,
+	type UserView,
+} from "#lib/types/database.js";
 import { apiRequest } from "#lib/utils/api.js";
 import { runCrud } from "#lib/utils/crud.js";
 import { getRoleBadgeVariant } from "#lib/utils/helpers.js";
 
 const { data } = $props();
 
-const ROLES: MemberRole[] = ["owner", "admin", "manager", "staff"];
 const getRoleLabel = (role: MemberRole): string => t(`users.roles.${role}`);
 const blankForm = (): UserForm => ({ fullName: "", email: "", password: "", role: "staff" });
 
@@ -133,7 +137,7 @@ async function confirmRemove(): Promise<void> {
 		<Label>{t("users.role")}</Label>
 		<Select bind:value={form.role}>
 			<SelectTrigger selected={getRoleLabel(form.role)} />
-			<SelectContent>{#each ROLES as role (role)}<SelectItem value={role}>{getRoleLabel(role)}</SelectItem>{/each}</SelectContent>
+			<SelectContent>{#each MEMBER_ROLES as role (role)}<SelectItem value={role}>{getRoleLabel(role)}</SelectItem>{/each}</SelectContent>
 		</Select>
 	</div>
 </FormDialog>

@@ -1,52 +1,26 @@
 import { fail } from "@sveltejs/kit";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { DEFAULT_SETTINGS, mergeSettings } from "#lib/config/settings.js";
 import { getDb } from "#lib/db/client.js";
-import { memberships } from "#lib/db/schema/memberships.js";
 import { tenants } from "#lib/db/schema/tenants.js";
 import { parseTenantSettings, TenantSettingsSchema } from "#lib/schemas.js";
+import { requireAdmin } from "#lib/server/admin-helpers.js";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ parent }) => {
-	const { user } = await parent();
-	const db = getDb();
-
+	const { user, settings } = await parent();
 	if (!user.tenantId) {
 		return { settings: DEFAULT_SETTINGS, tenantId: null };
 	}
-
-	const rows = await db
-		.select({ id: tenants.id, settings: tenants.settings })
-		.from(tenants)
-		.where(eq(tenants.id, user.tenantId))
-		.limit(1);
-
-	const tenant = rows[0];
-
-	return {
-		settings: mergeSettings(parseTenantSettings(tenant?.settings ?? {})),
-		tenantId: user.tenantId,
-	};
+	return { settings: mergeSettings(settings), tenantId: user.tenantId };
 };
 
 export const actions: Actions = {
 	save: async ({ request, locals }) => {
-		const userId = locals.userId;
-		if (!userId) return fail(401, { error: "Unauthorized" });
-
-		const db = getDb();
-		const mems = await db
-			.select({ role: memberships.role, tenantId: memberships.tenantId })
-			.from(memberships)
-			.where(and(eq(memberships.userId, userId), eq(memberships.isPrimary, true)))
-			.limit(1);
-
-		const membership = mems[0];
-		if (!(membership && ["owner", "admin"].includes(membership.role))) {
-			return fail(403, { error: "Forbidden" });
+		const ctx = await requireAdmin(locals.userId);
+		if (ctx instanceof Response) {
+			return fail(ctx.status, { error: await ctx.text() });
 		}
-
-		const tenantId = membership.tenantId;
 
 		const formData = await request.formData();
 		const settingsJson = formData.get("settings");
@@ -57,17 +31,18 @@ export const actions: Actions = {
 			const validated = TenantSettingsSchema.safeParse(parsed);
 			if (!validated.success) return fail(400, { error: "Invalid settings structure" });
 
+			const db = getDb();
 			const [existing] = await db
 				.select({ settings: tenants.settings })
 				.from(tenants)
-				.where(eq(tenants.id, tenantId))
+				.where(eq(tenants.id, ctx.tenantId))
 				.limit(1);
 
 			const merged = {
 				...parseTenantSettings(existing?.settings ?? {}),
 				...validated.data,
 			};
-			await db.update(tenants).set({ settings: merged }).where(eq(tenants.id, tenantId));
+			await db.update(tenants).set({ settings: merged }).where(eq(tenants.id, ctx.tenantId));
 			return { success: true };
 		} catch {
 			return fail(400, { error: "Invalid JSON" });

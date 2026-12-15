@@ -2,23 +2,26 @@ import type { BookingStatus, MemberRole, OrderItemView } from "#lib/types/databa
 
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline" | "success" | "warning";
 
+const ROLE_BADGE: Record<MemberRole, BadgeVariant> = {
+	owner: "destructive",
+	admin: "default",
+	manager: "secondary",
+	staff: "outline",
+};
+
+const STATUS_BADGE: Record<BookingStatus, BadgeVariant> = {
+	confirmed: "success",
+	canceled: "destructive",
+	no_show: "warning",
+	pending: "secondary",
+	completed: "secondary",
+};
+
 export const getRoleBadgeVariant = (role: MemberRole | undefined): BadgeVariant =>
-	role === "owner"
-		? "destructive"
-		: role === "admin"
-			? "default"
-			: role === "manager"
-				? "secondary"
-				: "outline";
+	role ? ROLE_BADGE[role] : "outline";
 
 export const getBookingStatusBadgeVariant = (status: BookingStatus | undefined): BadgeVariant =>
-	status === "confirmed"
-		? "success"
-		: status === "canceled"
-			? "destructive"
-			: status === "no_show"
-				? "warning"
-				: "secondary";
+	status ? STATUS_BADGE[status] : "secondary";
 
 export const shortId = (id: string): string => id.slice(0, 8);
 

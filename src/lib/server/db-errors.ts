@@ -1,6 +1,6 @@
 import { isRecord } from "#lib/utils/helpers.js";
 
-export interface MappedDbError {
+interface MappedDbError {
 	status: number;
 	message: string;
 }

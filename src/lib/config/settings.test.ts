@@ -6,10 +6,6 @@ describe("mergeSettings", () => {
 		expect(mergeSettings(null)).toEqual(DEFAULT_SETTINGS);
 	});
 
-	it("returns defaults when input is undefined", () => {
-		expect(mergeSettings(null)).toEqual(DEFAULT_SETTINGS);
-	});
-
 	it("merges partial overrides", () => {
 		const result = mergeSettings({ currency_code: "USD", low_stock_threshold: 10 });
 		expect(result.currency_code).toBe("USD");

@@ -1,7 +1,7 @@
 export type PlanId = "basic" | "pro" | "enterprise";
 export type PlanIcon = "Building2" | "Users" | "Zap";
 
-export interface PlanMeta {
+interface PlanMeta {
 	id: PlanId;
 	name: string;
 	productId: string;

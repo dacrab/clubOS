@@ -8,15 +8,15 @@ import type { OrderView } from "#lib/types/database.js";
 import { fmtCurrency, fmtDate } from "#lib/utils/format.js";
 import { shortId } from "#lib/utils/helpers.js";
 
-type Props = { orders: OrderView[]; title?: string };
+type Props = { orders: OrderView[] };
 
-let { orders, title }: Props = $props();
+let { orders }: Props = $props();
 let selectedOrder = $state<OrderView | null>(null);
 let showDialog = $state(false);
 </script>
 
 <Card>
-	<CardHeader><CardTitle>{title ?? t("dashboard.recentOrders")}</CardTitle></CardHeader>
+	<CardHeader><CardTitle>{t("dashboard.recentOrders")}</CardTitle></CardHeader>
 	<CardContent>
 		{#if orders.length === 0}
 			<p class="text-sm text-muted-foreground">{t("orders.empty.description")}</p>

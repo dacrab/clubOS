@@ -4,13 +4,12 @@ import type { Snippet } from "svelte";
 
 type Props = {
 	open?: boolean;
-	onOpenChange?: ((open: boolean) => void) | undefined;
 	children?: Snippet;
 };
 
-let { open = $bindable(false), onOpenChange, children }: Props = $props();
+let { open = $bindable(false), children }: Props = $props();
 </script>
 
-<DialogPrimitive.Root bind:open {...(onOpenChange ? { onOpenChange } : {})}>
+<DialogPrimitive.Root bind:open>
 	{@render children?.()}
 </DialogPrimitive.Root>

@@ -14,8 +14,8 @@ import { t } from "#lib/i18n/index.svelte.js";
 import { session } from "#lib/state/session.svelte.js";
 import { getRoleBadgeVariant } from "#lib/utils/helpers.js";
 
-type Props = { public?: boolean; showLogo?: boolean };
-let { public: isPublic = false, showLogo = true }: Props = $props();
+type Props = { public?: boolean };
+let { public: isPublic = false }: Props = $props();
 
 const roleLabel = $derived(session.user?.role ? t(`users.roles.${session.user.role}`) : "");
 const roleBadgeVariant = $derived(getRoleBadgeVariant(session.user?.role));
@@ -23,7 +23,7 @@ const roleBadgeVariant = $derived(getRoleBadgeVariant(session.user?.role));
 
 {#if isPublic}
 	<header class="flex-between border-b px-4 py-3">
-		<a href="/" class="text-lg font-bold" class:invisible={!showLogo}>clubOS</a>
+		<a href="/" class="text-lg font-bold">clubOS</a>
 		<div class="flex-center gap-2">
 			<LanguageSwitcher />
 			<ThemeToggle />
@@ -42,7 +42,7 @@ const roleBadgeVariant = $derived(getRoleBadgeVariant(session.user?.role));
 			{#if session.user}
 				<DropdownMenu>
 					<DropdownMenuTrigger><User class="icon-sm" /></DropdownMenuTrigger>
-					<DropdownMenuContent align="end">
+					<DropdownMenuContent>
 						<DropdownMenuLabel>{session.user.fullName || session.user.id}</DropdownMenuLabel>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem>
