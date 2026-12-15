@@ -7,6 +7,7 @@ import { EMPTY_CTX, resolveUserContext } from "#lib/server/auth.js";
 import { isActive } from "#lib/server/polar.js";
 import { checkRateLimit } from "#lib/server/rate-limiter.js";
 import type { MemberRole } from "#lib/types/database.js";
+import { isRecord } from "#lib/utils/helpers.js";
 
 const enableSentry = typeof process !== "undefined" && !process.env["VITEST"];
 
@@ -34,17 +35,19 @@ function requireRole(path: string, role: MemberRole | null): void {
 
 /**
  * svelte-clerk sets locals.auth to a function returning the request's auth object.
- * Narrow with a runtime guard instead of a cast so a svelte-clerk upgrade that
- * changes the shape fails closed to signed-out rather than mistyping every
- * downstream auth decision. (Single justified cast, inside the guard.)
+ * Narrow with runtime guards so a svelte-clerk upgrade that changes the shape
+ * fails closed to signed-out rather than mistyping every downstream decision.
  */
-function asAuthFn(v: unknown): (() => { userId: string | null }) | null {
-	return typeof v === "function" ? (v as () => { userId: string | null }) : null;
+function readUserId(auth: unknown): string | null {
+	if (typeof auth !== "function") return null;
+	const result: unknown = auth();
+	if (!isRecord(result)) return null;
+	const userId = result["userId"];
+	return typeof userId === "string" ? userId : null;
 }
 
 const authHandle: Handle = async ({ event, resolve }) => {
-	const authFn = asAuthFn(event.locals.auth);
-	const userId = authFn ? (authFn().userId ?? null) : null;
+	const userId = readUserId(event.locals.auth);
 	event.locals.userId = userId;
 
 	const path = event.url.pathname;

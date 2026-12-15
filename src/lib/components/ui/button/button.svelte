@@ -39,23 +39,29 @@ export function buttonVariants(
 	import type { HTMLButtonAttributes, HTMLAnchorAttributes } from "svelte/elements";
 	import type { Snippet } from "svelte";
 
-	type Props = (HTMLButtonAttributes | HTMLAnchorAttributes) & {
+	type ButtonBaseProps = {
 		variant?: ButtonVariant;
 		size?: ButtonSize;
 		class?: string;
-		href?: string;
 		children?: Snippet;
 	};
+	type Props =
+		| (ButtonBaseProps &
+				Omit<HTMLAnchorAttributes, "class" | "children"> & { href: string })
+		| (ButtonBaseProps &
+				Omit<HTMLButtonAttributes, "class" | "children"> & { href?: undefined });
 
-	let { variant = "default", size = "default", class: className = "", href, children, ...restProps }: Props = $props();
+	let props: Props = $props();
 </script>
 
-{#if href}
-	<a href={href} class={buttonVariants({ variant, size, class: className })} {...restProps as HTMLAnchorAttributes}>
+{#if props.href !== undefined}
+	{@const { variant = "default", size = "default", class: className = "", children, ...anchorProps } = props}
+	<a class={buttonVariants({ variant, size, class: className })} {...anchorProps}>
 		{@render children?.()}
 	</a>
 {:else}
-	<button class={buttonVariants({ variant, size, class: className })} {...restProps as HTMLButtonAttributes}>
+	{@const { variant = "default", size = "default", class: className = "", children, href: _href, ...buttonProps } = props}
+	<button class={buttonVariants({ variant, size, class: className })} {...buttonProps}>
 		{@render children?.()}
 	</button>
 {/if}

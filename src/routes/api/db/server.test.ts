@@ -109,4 +109,26 @@ describe("POST /api/db", () => {
 		expect(select).toHaveBeenCalledOnce();
 		expect(where).toHaveBeenCalledOnce();
 	});
+	it("maps database constraint errors to clean HTTP responses", async () => {
+		const returning = vi
+			.fn()
+			.mockRejectedValue({ code: "23P01", constraint_name: "bookings_no_overlap" });
+		const values = vi.fn().mockReturnValue({ returning });
+		const insert = vi.fn().mockReturnValue({ values });
+		mockGetDb.mockReturnValue({ insert });
+
+		const res = await POST(
+			request({
+				action: "bookings.insert",
+				data: {
+					type: "birthday",
+					customerName: "Ada",
+					startsAt: "2026-01-02T15:00:00.000Z",
+					endsAt: "2026-01-02T18:00:00.000Z",
+				},
+			}),
+		);
+		expect(res.status).toBe(409);
+		expect(await res.json()).toEqual({ error: "Slot conflicts with an existing booking" });
+	});
 });

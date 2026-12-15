@@ -4,22 +4,36 @@ import Card, { CardContent, CardHeader, CardTitle } from "#lib/components/ui/car
 import Input from "#lib/components/ui/input/input.svelte";
 import Label from "#lib/components/ui/label/label.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
-import { type Booking, DEFAULT_TIMEZONE } from "#lib/types/database.js";
-import { asRecord } from "#lib/utils/helpers.js";
+import {
+	BOOKING_STATUSES,
+	BOOKING_TYPES,
+	type Booking,
+	DEFAULT_TIMEZONE,
+} from "#lib/types/database.js";
+import { isRecord } from "#lib/utils/helpers.js";
 
 const { data, form } = $props();
 
-type ManageBooking = Omit<Booking, "startsAt"> & { startsAt: Date | string };
+type ManageBooking = Pick<
+	Booking,
+	"id" | "customerName" | "customerPhone" | "type" | "status" | "notes"
+> & { startsAt: Date | string };
 
 function isBooking(v: unknown): v is ManageBooking {
-	const b = asRecord(v);
-	if (!b) return false;
-	const startsAt = b["startsAt"];
+	if (!isRecord(v)) return false;
+	const startsAt = v["startsAt"];
+	const status = v["status"];
+	const type = v["type"];
 	return (
-		typeof b["id"] === "string" &&
-		typeof b["customerName"] === "string" &&
+		typeof v["id"] === "string" &&
+		typeof v["customerName"] === "string" &&
 		(typeof startsAt === "string" || startsAt instanceof Date) &&
-		typeof b["status"] === "string"
+		(v["customerPhone"] === null || typeof v["customerPhone"] === "string") &&
+		typeof type === "string" &&
+		BOOKING_TYPES.some((t) => t === type) &&
+		typeof status === "string" &&
+		BOOKING_STATUSES.some((s) => s === status) &&
+		(v["notes"] === null || typeof v["notes"] === "string")
 	);
 }
 

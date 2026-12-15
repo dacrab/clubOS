@@ -6,6 +6,7 @@ import { memberships } from "#lib/db/schema/memberships.js";
 import { subscriptions } from "#lib/db/schema/subscriptions.js";
 import { tenants } from "#lib/db/schema/tenants.js";
 import { OnboardingBodySchema } from "#lib/schemas.js";
+import { mapDbError } from "#lib/server/db-errors.js";
 import { DAY_MS, DEFAULT_TIMEZONE, TRIAL_DAYS } from "#lib/types/database.js";
 import type { RequestHandler } from "./$types";
 
@@ -118,6 +119,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 		return Response.json({ tenantId });
 	} catch (err) {
+		const mapped = mapDbError(err);
+		if (mapped) return Response.json({ error: mapped.message }, { status: mapped.status });
 		const message = err instanceof Error ? err.message : "Unknown error";
 		return Response.json({ error: `Failed to complete onboarding: ${message}` }, { status: 500 });
 	}

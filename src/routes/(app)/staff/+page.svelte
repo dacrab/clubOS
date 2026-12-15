@@ -16,7 +16,7 @@ import Input from "#lib/components/ui/input/input.svelte";
 import Label from "#lib/components/ui/label/label.svelte";
 import Separator from "#lib/components/ui/separator/separator.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
-import { api } from "#lib/utils/api.js";
+import { apiVoid } from "#lib/utils/api.js";
 import { runCrud } from "#lib/utils/crud.js";
 import { fmtCurrency, fmtDate } from "#lib/utils/format.js";
 
@@ -36,7 +36,7 @@ async function openRegister(): Promise<void> {
 	if (!data.user.facilityId) return;
 	processing = true;
 	const ok = await runCrud(async () => {
-		await api("registerSessions.insert", {
+		await apiVoid("registerSessions.insert", {
 			data: {
 				openedAt: new Date().toISOString(),
 				openingCash: 0,
@@ -59,7 +59,7 @@ async function closeRegister(): Promise<void> {
 	if (!session) return;
 	processing = true;
 	const ok = await runCrud(async () => {
-		await api("registerSessions.close", {
+		await apiVoid("registerSessions.close", {
 			filter: {
 				sessionId: session.id,
 				closingCash: countedCash,

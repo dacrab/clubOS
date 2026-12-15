@@ -16,12 +16,11 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 async function verifySignature(payload: string, header: string, secret: string): Promise<boolean> {
-	const parts = Object.fromEntries(
-		header.split(",").map((p) => {
-			const [k, ...rest] = p.split("=");
-			return [k, rest.join("=")] as [string, string];
-		}),
-	);
+	const parts: Record<string, string> = {};
+	for (const part of header.split(",")) {
+		const [key, ...rest] = part.split("=");
+		if (key) parts[key] = rest.join("=");
+	}
 	const { t: timestamp, v1: sig } = parts;
 	if (!(timestamp && sig)) return false;
 	const ts = Number(timestamp);

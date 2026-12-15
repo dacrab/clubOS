@@ -16,7 +16,8 @@ export const facilities = pgTable(
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 	},
-	(table) => ({
-		uniqueName: unique().on(table.tenantId, table.name),
-	}),
+	(table) => [
+		unique("facilities_tenant_id_name_unique").on(table.tenantId, table.name),
+		unique("facilities_tenant_id_id_unique").on(table.tenantId, table.id),
+	],
 );

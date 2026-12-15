@@ -23,7 +23,7 @@ const IsoDateSchema = z
 	.string()
 	.refine((s) => !Number.isNaN(Date.parse(s)), { message: "Invalid date string" });
 
-const BookingIdSchema = z.string().uuid();
+export const BookingIdSchema = z.string().uuid();
 
 const PlanIdSchema = z.enum(["basic", "pro", "enterprise"]);
 
@@ -117,6 +117,10 @@ const BookingFormSchema = z
 		notes: z.string().nullable().optional(),
 		details: BookingDetailsSchema.optional(),
 	})
+	.refine((v) => Date.parse(v.endsAt) > Date.parse(v.startsAt), {
+		message: "End time must be after start time",
+		path: ["endsAt"],
+	})
 	.transform((v) => ({
 		type: v.type,
 		customerName: v.customerName,
@@ -152,14 +156,14 @@ export const BookingConfirmBodySchema = z.object({
 export const OnboardingBodySchema = z.object({
 	tenant: z.object({
 		name: z.string().min(1, "Tenant name is required"),
-		slug: z.string().optional(),
+		slug: z.string().nullable().optional(),
 	}),
 	facility: z.object({
 		name: z.string().min(1, "Facility name is required"),
-		address: z.string().optional(),
-		phone: z.string().optional(),
-		email: z.string().email().optional().or(z.literal("")),
-		timezone: z.string().optional(),
+		address: z.string().nullable().optional(),
+		phone: z.string().nullable().optional(),
+		email: z.string().email().nullable().optional().or(z.literal("")),
+		timezone: z.string().nullable().optional(),
 	}),
 	createTrial: z.boolean().optional(),
 });
@@ -192,7 +196,7 @@ export const AdminUserCreateSchema = z.object({
 });
 
 export const AdminUserUpdateSchema = z.object({
-	id: z.string(),
+	id: z.string().min(1),
 	fullName: z.string().optional(),
 	role: MemberRoleSchema.optional(),
 	password: z.string().optional(),
@@ -200,4 +204,35 @@ export const AdminUserUpdateSchema = z.object({
 
 export const AdminUserDeleteSchema = z.object({
 	id: z.string().min(1),
+});
+
+/** Product row as serialized by /api/db (dates arrive as ISO strings). */
+const ProductResponseSchema = z.object({
+	id: z.string(),
+	facilityId: z.string(),
+	categoryId: z.string().nullable(),
+	name: z.string(),
+	description: z.string().nullable(),
+	price: z.number(),
+	stockQuantity: z.number().int(),
+	trackInventory: z.boolean(),
+	imageUrl: z.string().nullable(),
+	searchVector: z.string().nullable(),
+	createdAt: z.coerce.date(),
+	updatedAt: z.coerce.date(),
+	createdBy: z.string().nullable(),
+});
+
+export const ProductSearchResponseSchema = z.array(ProductResponseSchema);
+
+export const BookingConflictResponseSchema = z.object({
+	conflict: z.boolean(),
+});
+
+export const BookingInsertResponseSchema = z.object({
+	id: z.string().uuid(),
+});
+
+export const OrderCreateResponseSchema = z.object({
+	id: z.string().uuid(),
 });

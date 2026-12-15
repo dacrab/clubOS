@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	BookingFormSchema,
+	OnboardingBodySchema,
 	OrderCreateFilterSchema,
 	ProductFormSchema,
 	parseBookingDetails,
@@ -81,6 +82,34 @@ describe("BookingFormSchema", () => {
 			BookingFormSchema.safeParse({ ...validBooking, details: { num_children: "many" } }).success,
 		).toBe(false);
 		expect(BookingFormSchema.safeParse({ ...validBooking, startsAt: "nope" }).success).toBe(false);
+	});
+
+	it("rejects bookings that end before or at their start", () => {
+		expect(
+			BookingFormSchema.safeParse({
+				...validBooking,
+				endsAt: validBooking.startsAt,
+			}).success,
+		).toBe(false);
+		expect(
+			BookingFormSchema.safeParse({ ...validBooking, endsAt: "2026-01-02T14:00:00.000Z" }).success,
+		).toBe(false);
+	});
+});
+
+describe("OnboardingBodySchema", () => {
+	it("accepts nullable optional contact fields sent by the onboarding form", () => {
+		const parsed = OnboardingBodySchema.safeParse({
+			tenant: { name: "Demo", slug: null },
+			facility: {
+				name: "Main",
+				address: null,
+				phone: null,
+				email: null,
+				timezone: null,
+			},
+		});
+		expect(parsed.success).toBe(true);
 	});
 });
 

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getDb } from "#lib/db/client.js";
 import { subscriptions } from "#lib/db/schema/subscriptions.js";
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from "#lib/types/database.js";
-import { asRecord } from "#lib/utils/helpers.js";
+import { isRecord } from "#lib/utils/helpers.js";
 import { POLAR_ACCESS_TOKEN } from "$app/env/private";
 
 const POLAR_BASE = "https://api.polar.sh/v1";
@@ -112,8 +112,7 @@ export function validateStatus(s: string): SubscriptionStatus {
 }
 
 export function safeTenantId(val: unknown): string | null {
-	const record = asRecord(val);
-	return record && typeof record["tenant_id"] === "string" ? record["tenant_id"] : null;
+	return isRecord(val) && typeof val["tenant_id"] === "string" ? val["tenant_id"] : null;
 }
 
 export function toIso(value: unknown): string | null {

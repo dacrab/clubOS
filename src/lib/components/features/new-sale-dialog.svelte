@@ -19,6 +19,7 @@ import Dialog from "#lib/components/ui/dialog/dialog.svelte";
 import DialogContent from "#lib/components/ui/dialog/dialog-content.svelte";
 import Input from "#lib/components/ui/input/input.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
+import { OrderCreateResponseSchema, ProductSearchResponseSchema } from "#lib/schemas.js";
 import { settings as globalSettings } from "#lib/state/settings.svelte.js";
 import type { CartItem, CategoryPartial, Product } from "#lib/types/database.js";
 import { api } from "#lib/utils/api.js";
@@ -77,7 +78,7 @@ $effect(() => {
 		timeout = setTimeout(async () => {
 			if (cancelled) return;
 			try {
-				const data = await api<Product[]>("products.search", {
+				const data = await api("products.search", ProductSearchResponseSchema, {
 					data: { searchText: q },
 				});
 				if (!cancelled) searchResults = data ?? [];
@@ -152,7 +153,7 @@ async function submitOrder(): Promise<void> {
 	if (processing) return;
 	processing = true;
 	try {
-		const result = await api<{ id: string }>("orders.create", {
+		const result = await api("orders.create", OrderCreateResponseSchema, {
 			filter: {
 				sessionId: activeSession.id,
 				items: cart.map((i) => ({

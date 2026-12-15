@@ -20,7 +20,7 @@ import type { PlanId } from "#lib/config/plans.js";
 import { t } from "#lib/i18n/index.svelte.js";
 import { DEFAULT_TIMEZONE } from "#lib/types/database.js";
 import { startCheckout } from "#lib/utils/checkout.js";
-import { asRecord } from "#lib/utils/helpers.js";
+import { isRecord } from "#lib/utils/helpers.js";
 
 type Step = 1 | 2 | 3;
 
@@ -94,7 +94,7 @@ async function completeOnboarding(): Promise<void> {
 	});
 	const result: unknown = await res.json();
 	if (!res.ok) {
-		const error = asRecord(result)?.["error"];
+		const error = isRecord(result) ? result["error"] : undefined;
 		throw new Error(typeof error === "string" ? error : t("common.error"));
 	}
 }

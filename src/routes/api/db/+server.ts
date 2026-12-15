@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { mergeSettings } from "#lib/config/settings.js";
 import { type DbClient, getDb } from "#lib/db/client.js";
 import { bookings } from "#lib/db/schema/bookings.js";
@@ -18,6 +18,7 @@ import {
 	RegisterSessionOpenSchema,
 } from "#lib/schemas.js";
 import { resolveUserContext } from "#lib/server/auth.js";
+import { mapDbError } from "#lib/server/db-errors.js";
 import type { DbAction, MemberRole } from "#lib/types/database.js";
 import { escapeLike } from "#lib/utils/helpers.js";
 import type { RequestHandler } from "./$types";
@@ -128,11 +129,23 @@ async function handleCategoriesUpdate(a: ActionContext): Promise<Response> {
 async function handleCategoriesDelete(a: ActionContext): Promise<Response> {
 	const id = idFrom(a.filter);
 	if (!id) return invalidRequest();
-	const [row] = await a.db
-		.delete(categories)
-		.where(and(eq(categories.id, id), eq(categories.facilityId, a.facilityId)))
-		.returning();
-	if (!row) return forbidden();
+	// Category references are facility-scoped FKs with no cascade; unlink them explicitly.
+	const deleted = await a.db.transaction(async (tx) => {
+		await tx
+			.update(products)
+			.set({ categoryId: null })
+			.where(and(eq(products.facilityId, a.facilityId), eq(products.categoryId, id)));
+		await tx
+			.update(categories)
+			.set({ parentId: null })
+			.where(and(eq(categories.facilityId, a.facilityId), eq(categories.parentId, id)));
+		const [row] = await tx
+			.delete(categories)
+			.where(and(eq(categories.id, id), eq(categories.facilityId, a.facilityId)))
+			.returning();
+		return row;
+	});
+	if (!deleted) return forbidden();
 	return Response.json({ success: true });
 }
 
@@ -140,34 +153,13 @@ async function handleCategoriesDelete(a: ActionContext): Promise<Response> {
 async function handleBookingsInsert(a: ActionContext): Promise<Response> {
 	const parsed = BookingFormSchema.safeParse(a.data);
 	if (!parsed.success) return invalidRequest();
-	// The DB enforces exclusivity via bookings_no_overlap (drizzle/0004);
-	// this re-check just returns a friendlier 409 before hitting it.
-	const preventOverlaps = mergeSettings(a.ctx.tenant?.settings ?? null).prevent_overlaps;
-	const facilityId = a.facilityId;
-	const created = await a.db.transaction(async (tx) => {
-		if (preventOverlaps) {
-			const conf = await tx
-				.select({ count: sql<number>`count(*)::int` })
-				.from(bookings)
-				.where(
-					and(
-						eq(bookings.facilityId, facilityId),
-						eq(bookings.type, parsed.data.type),
-						sql`${bookings.startsAt} < ${parsed.data.endsAt}`,
-						sql`${bookings.endsAt} > ${parsed.data.startsAt}`,
-					),
-				);
-			if (Number(conf[0]?.count ?? 0) > 0) return null;
-		}
-		const [row] = await tx
-			.insert(bookings)
-			.values({ ...parsed.data, facilityId, createdBy: a.userId })
-			.returning();
-		return row;
-	});
-	if (!created)
-		return Response.json({ error: "Slot conflicts with an existing booking" }, { status: 409 });
-	return Response.json(created);
+	// Bookings overlap protection is the bookings_no_overlap exclusion
+	// constraint; its 23P01 error is mapped to a 409 by mapDbError.
+	const [row] = await a.db
+		.insert(bookings)
+		.values({ ...parsed.data, facilityId: a.facilityId, createdBy: a.userId })
+		.returning();
+	return Response.json(row ?? null);
 }
 
 async function handleBookingsUpdate(a: ActionContext): Promise<Response> {
@@ -177,7 +169,7 @@ async function handleBookingsUpdate(a: ActionContext): Promise<Response> {
 	if (!parsed.success) return invalidRequest();
 	const [row] = await a.db
 		.update(bookings)
-		.set({ ...parsed.data, updatedAt: sql`now()` })
+		.set(parsed.data)
 		.where(and(eq(bookings.id, id), eq(bookings.facilityId, a.facilityId)))
 		.returning();
 	if (!row) return forbidden();
@@ -209,6 +201,7 @@ async function handleBookingsCheckConflict(a: ActionContext): Promise<Response> 
 			and(
 				eq(bookings.facilityId, a.facilityId),
 				eq(bookings.type, bookingType),
+				ne(bookings.status, "canceled"),
 				sql`${bookings.startsAt} < ${conflictFilter.data.endsAt}::timestamptz`,
 				sql`${bookings.endsAt} > ${conflictFilter.data.startsAt}::timestamptz`,
 				conflictFilter.data.excludeId ? ne(bookings.id, conflictFilter.data.excludeId) : undefined,
@@ -232,39 +225,39 @@ async function handleRegisterSessionsClose(a: ActionContext): Promise<Response> 
 	const closeFilter = RegisterSessionCloseFilterSchema.safeParse(a.filter);
 	if (!closeFilter.success) return invalidRequest();
 	const facilityId = a.facilityId;
-	const closed = await a.db.transaction(async (tx) => {
-		const totals = await tx
-			.select({ total: sql<string>`COALESCE(SUM(${orders.totalAmount}), '0')` })
-			.from(orders)
-			.where(
-				and(eq(orders.sessionId, closeFilter.data.sessionId), eq(orders.facilityId, facilityId)),
-			);
-		const expectedCash = Number(totals[0]?.total ?? 0);
-		const [row] = await tx
-			.update(registerSessions)
-			.set({
-				closedBy: a.userId,
-				closedAt: sql`now()`,
-				closingCash: closeFilter.data.closingCash ?? null,
-				expectedCash,
-				notes: closeFilter.data.notes ?? null,
-			})
-			.where(
-				and(
-					eq(registerSessions.id, closeFilter.data.sessionId),
-					eq(registerSessions.facilityId, facilityId),
-				),
-			)
-			.returning();
-		return row;
-	});
-	if (!closed) return forbidden();
-	return Response.json({ success: true });
+	const sessionId = closeFilter.data.sessionId;
+	// Snapshot the order sum inside the same UPDATE so a concurrent order cannot
+	// slip into the total, and only an open session can be closed.
+	const [closed] = await a.db
+		.update(registerSessions)
+		.set({
+			closedBy: a.userId,
+			closedAt: sql`now()`,
+			closingCash: closeFilter.data.closingCash ?? null,
+			expectedCash: sql`COALESCE((SELECT SUM(o.total_amount) FROM orders o WHERE o.session_id = ${registerSessions.id} AND o.facility_id = ${facilityId}), 0)`,
+			notes: closeFilter.data.notes ?? null,
+		})
+		.where(
+			and(
+				eq(registerSessions.id, sessionId),
+				eq(registerSessions.facilityId, facilityId),
+				isNull(registerSessions.closedAt),
+			),
+		)
+		.returning({ id: registerSessions.id });
+	if (closed) return Response.json({ success: true });
+
+	const [existing] = await a.db
+		.select({ closedAt: registerSessions.closedAt })
+		.from(registerSessions)
+		.where(and(eq(registerSessions.id, sessionId), eq(registerSessions.facilityId, facilityId)))
+		.limit(1);
+	if (existing)
+		return Response.json({ error: "Register session is already closed" }, { status: 409 });
+	return forbidden();
 }
 
 // ── Orders ──
-type OrderProduct = { id: string; name: string; price: number; trackInventory: boolean | null };
-
 type OrderLineItem = {
 	productId: string;
 	productName: string;
@@ -274,14 +267,13 @@ type OrderLineItem = {
 	isTreat: boolean;
 };
 
+const roundMoney = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
+
 async function resolveOrderLineItems(
 	db: DbClient,
 	facilityId: string,
 	items: { productId: string; quantity: number; isTreat?: boolean | undefined }[],
-): Promise<
-	| { ok: true; lineItems: OrderLineItem[]; productById: Map<string, OrderProduct> }
-	| { ok: false; response: Response }
-> {
+): Promise<{ ok: true; lineItems: OrderLineItem[] } | { ok: false; response: Response }> {
 	// Look up prices server-side — never trust client-supplied prices.
 	const productIds = [...new Set(items.map((i) => i.productId))];
 	const productRows = await db
@@ -289,7 +281,6 @@ async function resolveOrderLineItems(
 			id: products.id,
 			name: products.name,
 			price: products.price,
-			trackInventory: products.trackInventory,
 		})
 		.from(products)
 		.where(and(eq(products.facilityId, facilityId), inArray(products.id, productIds)));
@@ -313,11 +304,11 @@ async function resolveOrderLineItems(
 			productName: product.name,
 			quantity: item.quantity,
 			unitPrice: product.price,
-			lineTotal: isTreat ? 0 : product.price * item.quantity,
+			lineTotal: isTreat ? 0 : roundMoney(product.price * item.quantity),
 			isTreat,
 		});
 	}
-	return { ok: true, lineItems, productById };
+	return { ok: true, lineItems };
 }
 
 async function handleOrdersCreate(a: ActionContext): Promise<Response> {
@@ -342,11 +333,11 @@ async function handleOrdersCreate(a: ActionContext): Promise<Response> {
 		.limit(1);
 	if (!session[0]) return Response.json({ error: "Invalid register session" }, { status: 400 });
 
-	const { lineItems, productById } = resolved;
-	const subtotal = lineItems.reduce((s, i) => s + i.lineTotal, 0);
+	const { lineItems } = resolved;
+	const subtotal = roundMoney(lineItems.reduce((s, i) => s + i.lineTotal, 0));
 	const couponValue = mergeSettings(a.ctx.tenant?.settings ?? null).coupons_value;
-	const discountAmount = couponCount * couponValue;
-	const totalAmount = Math.max(0, subtotal - discountAmount);
+	const discountAmount = roundMoney(couponCount * couponValue);
+	const totalAmount = roundMoney(Math.max(0, subtotal - discountAmount));
 
 	const order = await a.db.transaction(async (tx) => {
 		const [created] = await tx
@@ -363,6 +354,8 @@ async function handleOrdersCreate(a: ActionContext): Promise<Response> {
 			.returning();
 		if (!created) throw new Error("Order insert returned no row");
 
+		// Stock for inventory-tracked products is decremented atomically by the
+		// order_items_decrement_stock trigger.
 		await tx.insert(orderItems).values(
 			lineItems.map((i) => ({
 				orderId: created.id,
@@ -375,19 +368,6 @@ async function handleOrdersCreate(a: ActionContext): Promise<Response> {
 				isTreat: i.isTreat,
 			})),
 		);
-
-		// Decrement stock for products that track inventory.
-		for (const item of lineItems) {
-			const product = productById.get(item.productId);
-			if (product?.trackInventory) {
-				await tx
-					.update(products)
-					.set({
-						stockQuantity: sql`GREATEST(${products.stockQuantity} - ${item.quantity}, 0)`,
-					})
-					.where(and(eq(products.id, item.productId), eq(products.facilityId, facilityId)));
-			}
-		}
 
 		return created;
 	});
@@ -438,5 +418,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const db = getDb();
 	if (!facilityId) return forbidden();
 
-	return config.handle({ db, userId, facilityId, ctx, data, filter });
+	try {
+		return await config.handle({ db, userId, facilityId, ctx, data, filter });
+	} catch (err) {
+		const mapped = mapDbError(err);
+		if (mapped) return Response.json({ error: mapped.message }, { status: mapped.status });
+		throw err;
+	}
 };

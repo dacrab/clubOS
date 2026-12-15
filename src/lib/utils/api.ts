@@ -1,5 +1,12 @@
+import type { z } from "zod";
 import type { DbAction } from "#lib/types/database.js";
-import { asRecord } from "./helpers";
+import { isRecord } from "./helpers";
+
+export interface ApiOptions {
+	data?: Record<string, unknown>;
+	filter?: Record<string, unknown>;
+	signal?: AbortSignal;
+}
 
 /**
  * All /api/db success responses are raw JSON payloads (rows, `row | null`,
@@ -12,20 +19,14 @@ async function parseOkBody(res: Response): Promise<unknown> {
 	const body = await res.text();
 	if (body === "") return null;
 	try {
-		return JSON.parse(body) as unknown;
+		const parsed: unknown = JSON.parse(body);
+		return parsed;
 	} catch {
 		throw new Error("Malformed API response");
 	}
 }
 
-export async function api<T>(
-	action: DbAction,
-	opts?: {
-		data?: Record<string, unknown>;
-		filter?: Record<string, unknown>;
-		signal?: AbortSignal;
-	},
-): Promise<T> {
+async function callDbAction(action: DbAction, opts?: ApiOptions): Promise<unknown> {
 	const res = await fetch("/api/db", {
 		method: "POST",
 		headers: { "content-type": "application/json" },
@@ -34,24 +35,38 @@ export async function api<T>(
 	});
 	if (!res.ok) throw new Error(await errorMessage(res));
 	const payload = await parseOkBody(res);
-	const record = asRecord(payload);
+	const record = isRecord(payload) ? payload : null;
 	if (record && "error" in record) {
 		throw new Error(
 			typeof record["error"] === "string" ? record["error"] : "Malformed API response",
 		);
 	}
-	// Single justified cast: T is the caller's declared shape for this action;
-	// malformed payloads are rejected above.
-	return payload as T;
+	return payload;
+}
+
+/** Call a /api/db action and validate its response against the expected schema. */
+export async function api<T>(
+	action: DbAction,
+	schema: z.ZodType<T>,
+	opts?: ApiOptions,
+): Promise<T> {
+	const parsed = schema.safeParse(await callDbAction(action, opts));
+	if (!parsed.success) throw new Error("Malformed API response");
+	return parsed.data;
+}
+
+/** Call a /api/db action whose success payload is not read by the caller. */
+export async function apiVoid(action: DbAction, opts?: ApiOptions): Promise<void> {
+	await callDbAction(action, opts);
 }
 
 /** Fetch an API endpoint with the given method (JSON body if provided). */
-export async function apiRequest<T>(
+export async function apiRequest(
 	url: string,
 	method: string,
 	body?: unknown,
 	opts?: { signal?: AbortSignal },
-): Promise<T> {
+): Promise<void> {
 	const res = await fetch(url, {
 		method,
 		headers: { "content-type": "application/json" },
@@ -59,9 +74,7 @@ export async function apiRequest<T>(
 		...(opts?.signal ? { signal: opts.signal } : {}),
 	});
 	if (!res.ok) throw new Error(await errorMessage(res));
-	// Single justified cast: same-origin endpoints whose callers do not read
-	// the success payload (the users API responds 204 No Content).
-	return (await parseOkBody(res)) as T;
+	await parseOkBody(res);
 }
 
 /** Prefer a JSON `{ error }` payload; fall back to plain text (e.g. users API). */
@@ -69,8 +82,9 @@ async function errorMessage(res: Response): Promise<string> {
 	const text = await res.text().catch(() => "");
 	if (!text) return "API error";
 	try {
-		const parsed = asRecord(JSON.parse(text));
-		const error = parsed && typeof parsed["error"] === "string" ? parsed["error"] : undefined;
+		const parsed: unknown = JSON.parse(text);
+		const record = isRecord(parsed) ? parsed : null;
+		const error = record && typeof record["error"] === "string" ? record["error"] : undefined;
 		return error ?? "API error";
 	} catch {
 		return text;

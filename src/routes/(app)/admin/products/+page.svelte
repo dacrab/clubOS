@@ -25,7 +25,7 @@ import Table, {
 import { t } from "#lib/i18n/index.svelte.js";
 import { settings } from "#lib/state/settings.svelte.js";
 import type { CategoryPartial, Product, ProductForm } from "#lib/types/database.js";
-import { api } from "#lib/utils/api.js";
+import { apiVoid } from "#lib/utils/api.js";
 import { runCrud } from "#lib/utils/crud.js";
 import { fmtCurrency } from "#lib/utils/format.js";
 
@@ -127,9 +127,9 @@ async function saveProduct(): Promise<void> {
 	};
 	const ok = await runCrud(async () => {
 		if (editingProduct) {
-			await api("products.update", { data: payload, filter: { id: editingProduct.id } });
+			await apiVoid("products.update", { data: payload, filter: { id: editingProduct.id } });
 		} else {
-			await api("products.insert", { data: payload });
+			await apiVoid("products.insert", { data: payload });
 		}
 		return {};
 	});
@@ -147,9 +147,9 @@ async function saveCategory(): Promise<void> {
 	};
 	const ok = await runCrud(async () => {
 		if (editingCategory) {
-			await api("categories.update", { data: payload, filter: { id: editingCategory.id } });
+			await apiVoid("categories.update", { data: payload, filter: { id: editingCategory.id } });
 		} else {
-			await api("categories.insert", { data: payload });
+			await apiVoid("categories.insert", { data: payload });
 		}
 		return {};
 	});
@@ -161,7 +161,7 @@ async function confirmDeleteProduct(): Promise<void> {
 	if (!deleteTarget) return;
 	const target = deleteTarget;
 	const ok = await runCrud(async () => {
-		await api("products.delete", { filter: { id: target.id } });
+		await apiVoid("products.delete", { filter: { id: target.id } });
 		return {};
 	});
 	if (ok) deleteOpen = false;
@@ -170,7 +170,7 @@ async function confirmDeleteCategory(): Promise<void> {
 	if (!deleteCatTarget) return;
 	const target = deleteCatTarget;
 	const ok = await runCrud(async () => {
-		await api("categories.delete", { filter: { id: target.id } });
+		await apiVoid("categories.delete", { filter: { id: target.id } });
 		return {};
 	});
 	if (ok) deleteCatOpen = false;

@@ -25,9 +25,10 @@ import Table, {
 } from "#lib/components/ui/table/table.svelte";
 import Textarea from "#lib/components/ui/textarea/textarea.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
+import { BookingConflictResponseSchema, BookingInsertResponseSchema } from "#lib/schemas.js";
 import { settings } from "#lib/state/settings.svelte.js";
 import type { Booking, BookingDetails, BookingStatus, BookingType } from "#lib/types/database.js";
-import { api } from "#lib/utils/api.js";
+import { api, apiVoid } from "#lib/utils/api.js";
 import { runCrud } from "#lib/utils/crud.js";
 import { fmtDate, formatDateTimeLocal, tomorrowAt } from "#lib/utils/format.js";
 import { getBookingStatusBadgeVariant } from "#lib/utils/helpers.js";
@@ -114,7 +115,7 @@ function openDialog(item?: Booking) {
 }
 
 async function checkConflict(startsAt: Date, endsAt: Date): Promise<boolean> {
-	const result = await api<{ conflict: boolean }>("bookings.checkConflict", {
+	const result = await api("bookings.checkConflict", BookingConflictResponseSchema, {
 		filter: {
 			type,
 			startsAt: startsAt.toISOString(),
@@ -160,10 +161,10 @@ async function handleSave(): Promise<void> {
 				throw new Error(t(`${prefix}.conflict`));
 			}
 			if (editingItem) {
-				await api("bookings.update", { data: payload, filter: { id: editingItem.id } });
+				await apiVoid("bookings.update", { data: payload, filter: { id: editingItem.id } });
 				return {};
 			}
-			const result = await api<{ id: string }>("bookings.insert", { data: payload });
+			const result = await api("bookings.insert", BookingInsertResponseSchema, { data: payload });
 			newId = result.id ?? null;
 			return {};
 		});
@@ -192,7 +193,7 @@ async function confirmDelete(): Promise<void> {
 	if (!deleteTarget) return;
 	const target = deleteTarget;
 	const ok = await runCrud(async () => {
-		await api("bookings.delete", { filter: { id: target.id } });
+		await apiVoid("bookings.delete", { filter: { id: target.id } });
 		return {};
 	});
 	if (ok) deleteOpen = false;
