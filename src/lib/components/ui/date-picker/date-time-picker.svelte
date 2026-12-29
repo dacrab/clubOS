@@ -1,12 +1,4 @@
 <script lang="ts">
-import { Popover as PopoverPrimitive } from "bits-ui";
-import Button from "#lib/components/ui/button/button.svelte";
-import Calendar from "#lib/components/ui/calendar/calendar.svelte";
-import PopoverContent from "#lib/components/ui/popover/popover-content.svelte";
-
-const Popover = PopoverPrimitive.Root;
-const PopoverTrigger = PopoverPrimitive.Trigger;
-
 import {
 	CalendarDate,
 	DateFormatter,
@@ -15,10 +7,17 @@ import {
 	parseDateTime,
 	today,
 } from "@internationalized/date";
-import { CalendarIcon } from "@lucide/svelte";
+import { Calendar as CalendarIcon } from "@lucide/svelte";
+import { Popover as PopoverPrimitive } from "bits-ui";
+import Button from "#lib/components/ui/button/button.svelte";
+import Calendar from "#lib/components/ui/calendar/calendar.svelte";
+import PopoverContent from "#lib/components/ui/popover/popover-content.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import { cn } from "#lib/utils/cn.js";
 import { formatDateTimeLocal } from "#lib/utils/format.js";
+
+const Popover = PopoverPrimitive.Root;
+const PopoverTrigger = PopoverPrimitive.Trigger;
 
 type Props = {
 	value?: string;
@@ -30,7 +29,7 @@ type Props = {
 
 let {
 	value = $bindable(""),
-	placeholder = "Select date...",
+	placeholder = t("common.selectDate"),
 	enableTime = false,
 	disabled = false,
 	class: className,

@@ -36,6 +36,13 @@ describe("mapDbError", () => {
 		});
 	});
 
+	it("maps invalid-parameter exceptions to 400 with their message", () => {
+		expect(mapDbError({ code: "22023", message: "Invalid register session" })).toEqual({
+			status: 400,
+			message: "Invalid register session",
+		});
+	});
+
 	it("ignores unrelated errors", () => {
 		expect(mapDbError(new Error("boom"))).toBeNull();
 		expect(mapDbError({ code: "XX000" })).toBeNull();

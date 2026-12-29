@@ -1,5 +1,5 @@
 <script lang="ts">
-import { AlertCircle } from "@lucide/svelte";
+import { CircleAlert } from "@lucide/svelte";
 import { toast } from "svelte-sonner";
 import PlanSelector from "#lib/components/features/plan-selector.svelte";
 import Header from "#lib/components/layout/header.svelte";
@@ -31,7 +31,7 @@ async function handleSelect(planId: PlanId) {
 		<div class="w-full max-w-4xl">
 			<div class="mb-8 text-center">
 				<div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-warning/10">
-					<AlertCircle class="h-8 w-8 text-warning" />
+					<CircleAlert class="h-8 w-8 text-warning" />
 				</div>
 				<h1 class="text-3xl font-bold">{t("billing.subscriptionRequired")}</h1>
 				<p class="mt-2 text-muted-foreground">{t("billing.subscriptionRequiredDesc")}</p>

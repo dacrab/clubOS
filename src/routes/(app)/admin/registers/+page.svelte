@@ -6,13 +6,15 @@ import EmptyState from "#lib/components/layout/empty-state.svelte";
 import PageHeader from "#lib/components/layout/page-header.svelte";
 import Badge from "#lib/components/ui/badge/badge.svelte";
 import Button from "#lib/components/ui/button/button.svelte";
-import Card, { CardContent, CardHeader, CardTitle } from "#lib/components/ui/card/card.svelte";
-import Table, {
-	TableBody,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "#lib/components/ui/table/table.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
+import CardHeader from "#lib/components/ui/card/card-header.svelte";
+import CardTitle from "#lib/components/ui/card/card-title.svelte";
+import Table from "#lib/components/ui/table/table.svelte";
+import TableBody from "#lib/components/ui/table/table-body.svelte";
+import TableHead from "#lib/components/ui/table/table-head.svelte";
+import TableHeader from "#lib/components/ui/table/table-header.svelte";
+import TableRow from "#lib/components/ui/table/table-row.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import type { OrderView } from "#lib/types/database.js";
 import { fmtCurrency, fmtDate } from "#lib/utils/format.js";

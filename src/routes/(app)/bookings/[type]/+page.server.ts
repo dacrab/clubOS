@@ -1,26 +1,21 @@
 import { error } from "@sveltejs/kit";
-import { and, asc, eq, gte, like, sql } from "drizzle-orm";
+import { and, asc, eq, gte, ilike, sql } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
 import { bookings } from "#lib/db/schema/bookings.js";
 import { BookingTypeSchema, parseBookingDetails } from "#lib/schemas.js";
-import { facilityFilter, resolveFacilityIds } from "#lib/server/scope.js";
+import { PER_PAGE, pageCount, parsePageQuery } from "#lib/server/pagination.js";
+import { facilityFilter } from "#lib/server/scope.js";
 import { escapeLike } from "#lib/utils/helpers.js";
 import type { PageServerLoad } from "./$types";
-
-const PER_PAGE = 25;
 
 export const load: PageServerLoad = async ({ params, parent, url }) => {
 	const parsedType = BookingTypeSchema.safeParse(params.type);
 	if (!parsedType.success) throw error(404, "Invalid booking type");
 	const type = parsedType.data;
 
-	const { user } = await parent();
+	const { facilityIds: fids } = await parent();
 	const db = getDb();
-	const fids = await resolveFacilityIds({ tenantId: user.tenantId, facilityId: user.facilityId });
-
-	const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-	const search = url.searchParams.get("search") ?? "";
-	const from = (page - 1) * PER_PAGE;
+	const { page, from, search } = parsePageQuery(url);
 
 	const sevenDaysAgo = new Date();
 	sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
@@ -29,7 +24,7 @@ export const load: PageServerLoad = async ({ params, parent, url }) => {
 		eq(bookings.type, type),
 		facilityFilter(bookings.facilityId, fids),
 		gte(bookings.startsAt, sevenDaysAgo),
-		search ? like(bookings.customerName, `%${escapeLike(search)}%`) : undefined,
+		search ? ilike(bookings.customerName, `%${escapeLike(search)}%`) : undefined,
 	];
 
 	const [countResult, bookingsResult] = await Promise.all([
@@ -55,7 +50,7 @@ export const load: PageServerLoad = async ({ params, parent, url }) => {
 		})),
 		type,
 		page,
-		totalPages: Math.ceil(totalCount / PER_PAGE),
+		totalPages: pageCount(totalCount),
 		search,
 	};
 };

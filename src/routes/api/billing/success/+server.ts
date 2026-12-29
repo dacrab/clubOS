@@ -1,11 +1,8 @@
-import { redirect } from "@sveltejs/kit";
-import { PLANS_META } from "#lib/config/plans.js";
+import { isRedirect, redirect } from "@sveltejs/kit";
+import { findPlanByProductId } from "#lib/config/plans.js";
+import { resolveUserContext } from "#lib/server/auth.js";
 import { getCheckout, safeTenantId, toIso, upsertSubscription } from "#lib/server/polar.js";
 import type { RequestHandler } from "./$types";
-
-function isRedirect(err: unknown): err is { status: number; location: string } {
-	return typeof err === "object" && err !== null && "status" in err && "location" in err;
-}
 
 export const GET: RequestHandler = async ({ url, locals }) => {
 	const checkoutId = url.searchParams.get("checkout_id");
@@ -17,12 +14,18 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		const subscriptionId = checkoutData.subscription_id ?? null;
 		const tenantId = safeTenantId(checkoutData.customer_metadata);
 		const productId = checkoutData.products?.[0]?.id ?? null;
+		const userId = locals.userId;
 
-		if (!(productId && tenantId && customerId && subscriptionId && locals.userId)) {
+		if (!(productId && tenantId && customerId && subscriptionId && userId)) {
 			throw redirect(307, "/billing?error=missing_data");
 		}
 
-		const plan = PLANS_META.find((p) => p.productId === productId);
+		const ctx = await resolveUserContext(userId);
+		if (ctx.membership?.tenantId !== tenantId) {
+			throw redirect(307, "/billing?error=invalid");
+		}
+
+		const plan = findPlanByProductId(productId);
 		await upsertSubscription({
 			tenantId,
 			customerId,

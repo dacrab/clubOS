@@ -1,15 +1,14 @@
 <script lang="ts">
-import { Building2, Check, Loader2, Mail, MapPin, Phone } from "@lucide/svelte";
+import { Building2, Check, LoaderCircle, Mail, MapPin, Phone } from "@lucide/svelte";
 import { toast } from "svelte-sonner";
 import PlanSelector from "#lib/components/features/plan-selector.svelte";
 import Header from "#lib/components/layout/header.svelte";
 import Button from "#lib/components/ui/button/button.svelte";
-import Card, {
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#lib/components/ui/card/card.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
+import CardDescription from "#lib/components/ui/card/card-description.svelte";
+import CardHeader from "#lib/components/ui/card/card-header.svelte";
+import CardTitle from "#lib/components/ui/card/card-title.svelte";
 import Input from "#lib/components/ui/input/input.svelte";
 import Label from "#lib/components/ui/label/label.svelte";
 import Select from "#lib/components/ui/select/select.svelte";
@@ -19,8 +18,9 @@ import SelectTrigger from "#lib/components/ui/select/select-trigger.svelte";
 import type { PlanId } from "#lib/config/plans.js";
 import { t } from "#lib/i18n/index.svelte.js";
 import { DEFAULT_TIMEZONE } from "#lib/types/database.js";
+import { apiRequest } from "#lib/utils/api.js";
 import { startCheckout } from "#lib/utils/checkout.js";
-import { isRecord } from "#lib/utils/helpers.js";
+import { goto } from "$app/navigation";
 
 type Step = 1 | 2 | 3;
 
@@ -75,7 +75,7 @@ function prevStep(): void {
 
 function payload() {
 	return {
-		tenant: { name: tenantName, slug: tenantName.toLowerCase().replace(/[^a-z0-9]+/g, "-") },
+		tenant: { name: tenantName },
 		facility: {
 			name: facilityName,
 			address: facilityAddress || null,
@@ -87,16 +87,7 @@ function payload() {
 }
 
 async function completeOnboarding(): Promise<void> {
-	const res = await fetch("/api/onboarding/complete", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(payload()),
-	});
-	const result: unknown = await res.json();
-	if (!res.ok) {
-		const error = isRecord(result) ? result["error"] : undefined;
-		throw new Error(typeof error === "string" ? error : t("common.error"));
-	}
+	await apiRequest("/api/onboarding/complete", "POST", payload());
 }
 
 async function handlePlanSelect(planId: PlanId): Promise<void> {
@@ -117,9 +108,8 @@ async function skipPaymentForNow(): Promise<void> {
 		await completeOnboarding();
 		completed = true;
 		toast.success(t("onboarding.completed"));
-		setTimeout(() => {
-			window.location.href = "/admin";
-		}, 2000);
+		await new Promise((resolve) => setTimeout(resolve, 2000));
+		await goto("/admin");
 	} catch (err) {
 		toast.error(err instanceof Error ? err.message : t("common.error"));
 	} finally {
@@ -138,7 +128,7 @@ async function skipPaymentForNow(): Promise<void> {
 					<div class="mx-auto mb-4 flex h-16 w-16 flex-center justify-center rounded-full bg-success/10"><Check class="h-8 w-8 text-success" /></div>
 					<h2 class="text-2xl font-bold">{t("onboarding.welcomeTitle")}</h2>
 					<p class="mt-2 text-muted-foreground">{t("onboarding.welcomeDesc")}</p>
-					<div class="mt-6 flex-center justify-center gap-2 text-muted-foreground"><Loader2 class="icon-sm animate-spin" /><span>{t("onboarding.redirecting")}</span></div>
+					<div class="mt-6 flex-center justify-center gap-2 text-muted-foreground"><LoaderCircle class="icon-sm animate-spin" /><span>{t("onboarding.redirecting")}</span></div>
 				</CardContent>
 			</Card>
 		{:else}
@@ -201,7 +191,7 @@ async function skipPaymentForNow(): Promise<void> {
 						{#if currentStep < 3}
 							<Button onclick={nextStep}>{t("common.next")}</Button>
 						{:else}
-							<Button variant="ghost" onclick={skipPaymentForNow} disabled={loading}>{#if loading}<Loader2 class="mr-2 icon-sm animate-spin" />{/if}{t("onboarding.skipForNow")}</Button>
+							<Button variant="ghost" onclick={skipPaymentForNow} disabled={loading}>{#if loading}<LoaderCircle class="mr-2 icon-sm animate-spin" />{/if}{t("onboarding.skipForNow")}</Button>
 						{/if}
 					</div>
 				</Card>

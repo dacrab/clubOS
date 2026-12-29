@@ -1,5 +1,5 @@
 <script lang="ts">
-import { BarChart3 } from "@lucide/svelte";
+import { ChartColumn } from "@lucide/svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import { currentCurrencySymbol, fmtCurrency } from "#lib/utils/format.js";
 
@@ -63,7 +63,7 @@ const hasData = $derived(days.some((d) => d.revenue > 0));
 	</div>
 {:else}
 	<div class="flex h-64 flex-col items-center justify-center text-muted-foreground">
-		<BarChart3 class="h-12 w-12 opacity-30 mb-2" />
+		<ChartColumn class="h-12 w-12 opacity-30 mb-2" />
 		<p class="text-sm">{t("common.noResults")}</p>
 	</div>
 {/if}

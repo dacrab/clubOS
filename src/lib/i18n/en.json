@@ -26,7 +26,15 @@
 		"kidsAndAdults": "{kids} kids, {adults} adults",
 		"previous": "Previous",
 		"next": "Next",
-		"retry": "Retry"
+		"retry": "Retry",
+		"close": "Close",
+		"remove": "Remove",
+		"decrease": "Decrease",
+		"increase": "Increase",
+		"select": "Select...",
+		"selectDate": "Select date...",
+		"preview": "Preview",
+		"toggleSidebar": "Toggle sidebar"
 	},
 	"nav": {
 		"dashboard": "Dashboard",
@@ -172,6 +180,7 @@
 		"coupons": "Coupons",
 		"treats": "Treats",
 		"treat": "Treat",
+		"unknown": "Unknown",
 		"submitOrder": "Submit Order",
 		"cart": "Cart",
 		"emptyCart": "Your cart is empty",
@@ -236,6 +245,7 @@
 		"upcomingBirthdays": "Upcoming Birthdays",
 		"upcomingFootball": "Football Bookings",
 		"thisMonth": "This Month",
+		"emailFailed": "Saved, but the confirmation email could not be sent",
 		"birthdaysDesc": "Manage birthday party bookings",
 		"footballDesc": "Manage football field reservations",
 		"status": {

@@ -39,7 +39,7 @@ function handleFile(e: Event): void {
 
 <div class="space-y-2">
 	{#if preview}
-		<img src={preview} alt="Preview" class="h-24 w-24 rounded object-cover" />
+		<img src={preview} alt={t("common.preview")} class="h-24 w-24 rounded object-cover" />
 	{/if}
 	<input type="file" accept="image/*" onchange={handleFile} disabled={uploading} class="text-sm" />
 	<p class="text-xs text-muted-foreground">{t("products.imageStoredInline")}</p>

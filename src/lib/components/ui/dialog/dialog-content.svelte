@@ -2,6 +2,7 @@
 import { X } from "@lucide/svelte";
 import { Dialog as DialogPrimitive } from "bits-ui";
 import type { Snippet } from "svelte";
+import { t } from "#lib/i18n/index.svelte.js";
 import { cn } from "#lib/utils/cn.js";
 
 type Props = {
@@ -25,7 +26,7 @@ let { class: className = "", children }: Props = $props();
 			class="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none"
 		>
 			<X class="h-4 w-4" />
-			<span class="sr-only">Close</span>
+			<span class="sr-only">{t("common.close")}</span>
 		</DialogPrimitive.Close>
 	</DialogPrimitive.Content>
 </DialogPrimitive.Portal>

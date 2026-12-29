@@ -74,7 +74,7 @@ const isActive = (href: string) =>
 				<LogOut class="h-5 w-5 shrink-0" />{#if !collapsed}<span>{t("nav.logout")}</span>{/if}
 			</button>
 		</SignOutButton>
-		<Button variant="ghost" size="sm" class="mt-2 w-full justify-center" onclick={() => collapsed = !collapsed}>
+		<Button variant="ghost" size="sm" class="mt-2 w-full justify-center" onclick={() => collapsed = !collapsed} aria-label={t("common.toggleSidebar")}>
 			{#if collapsed}<ChevronRight class="h-4 w-4" />{:else}<ChevronLeft class="h-4 w-4" />{/if}
 		</Button>
 	</div>

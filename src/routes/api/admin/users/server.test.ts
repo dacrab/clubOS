@@ -4,6 +4,7 @@ const qb = vi.hoisted(() => ({
 	insert: vi.fn(),
 	update: vi.fn(),
 	select: vi.fn(),
+	delete: vi.fn(),
 }));
 
 const { mockClerkCreateUser, mockClerkDeleteUser, mockClerkUpdateUser } = vi.hoisted(() => ({
@@ -29,8 +30,8 @@ import { DELETE, PATCH, POST } from "./+server";
 const json = (body: object, method = "POST"): Request =>
 	new Request("http://localhost", { method, body: JSON.stringify(body) });
 
-const adminLocals = { userId: "u1" } as Partial<App.Locals> as App.Locals;
-const guestLocals = { userId: null } as Partial<App.Locals> as App.Locals;
+const adminLocals = { userId: "u1" } as App.Locals;
+const guestLocals = { userId: null } as App.Locals;
 
 function mockMembershipRow(role = "owner", tenantId = "t1") {
 	qb.select.mockReturnValue({
@@ -55,6 +56,7 @@ beforeEach(() => {
 		values: () => ({ onConflictDoNothing: () => Promise.resolve() }),
 	});
 	qb.update.mockReturnValue({ set: () => ({ where: () => Promise.resolve() }) });
+	qb.delete.mockReturnValue({ where: () => Promise.resolve() });
 });
 
 describe("POST /api/admin/users", () => {
@@ -155,6 +157,25 @@ describe("PATCH /api/admin/users", () => {
 			locals: adminLocals,
 		} as Parameters<typeof PATCH>[0]);
 		expect(res.status).toBe(400);
+	});
+
+	it("prevents an admin from modifying an owner", async () => {
+		qb.select
+			.mockReturnValueOnce({
+				from: () => ({
+					where: () => ({ limit: () => Promise.resolve([{ tenantId: "t1", role: "admin" }]) }),
+				}),
+			})
+			.mockReturnValueOnce({
+				from: () => ({
+					where: () => ({ limit: () => Promise.resolve([{ role: "owner" }]) }),
+				}),
+			});
+		const res = await PATCH({
+			request: json({ id: "u2", role: "staff" }, "PATCH"),
+			locals: adminLocals,
+		} as Parameters<typeof PATCH>[0]);
+		expect(res.status).toBe(403);
 	});
 
 	it("returns 401 when not authenticated", async () => {

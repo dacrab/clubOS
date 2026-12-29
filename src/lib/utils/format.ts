@@ -3,14 +3,6 @@ import { settings } from "#lib/state/settings.svelte.js";
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 
-const DATE_FORMATS = {
-	"MM/DD/YYYY": (d: string, m: string, y: string) => `${m}/${d}/${y}`,
-	"YYYY-MM-DD": (d: string, m: string, y: string) => `${y}-${m}-${d}`,
-	"DD.MM.YYYY": (d: string, m: string, y: string) => `${d}.${m}.${y}`,
-	"DD-MM-YYYY": (d: string, m: string, y: string) => `${d}-${m}-${y}`,
-	"DD/MM/YYYY": (d: string, m: string, y: string) => `${d}/${m}/${y}`,
-} as const;
-
 export function tomorrowAt(hour: number): Date {
 	const d = new Date();
 	d.setDate(d.getDate() + 1);
@@ -22,10 +14,13 @@ export function fmtDate(date: string | Date, includeTime = true): string {
 	const d = typeof date === "string" ? new Date(date) : date;
 	if (Number.isNaN(d.getTime())) return "-";
 
-	const fmt = settings.current.date_format;
-	const [day, month, year] = [pad(d.getDate()), pad(d.getMonth() + 1), String(d.getFullYear())];
-	const formatter = DATE_FORMATS[fmt];
-	const dateStr = formatter(day, month, year);
+	const day = pad(d.getDate());
+	const month = pad(d.getMonth() + 1);
+	const year = String(d.getFullYear());
+	const dateStr = settings.current.date_format
+		.replace("YYYY", year)
+		.replace("MM", month)
+		.replace("DD", day);
 
 	if (!includeTime) return dateStr;
 	const h24 = d.getHours();

@@ -51,7 +51,7 @@ describe("apiVoid", () => {
 describe("apiRequest", () => {
 	it("resolves for a successful empty response", async () => {
 		fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-		await expect(apiRequest("/api/admin/users", "DELETE", { id: "u2" })).resolves.toBeUndefined();
+		await expect(apiRequest("/api/admin/users", "DELETE", { id: "u2" })).resolves.toBeNull();
 	});
 
 	it("surfaces plain-text errors", async () => {

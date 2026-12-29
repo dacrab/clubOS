@@ -10,6 +10,7 @@ import { resolveFacilityIds } from "#lib/server/scope.js";
 import { MEMBER_ROLES } from "#lib/types/database.js";
 
 const EMPTY_CTX: App.UserContext = {
+	facilityIds: [],
 	membership: null,
 	profile: null,
 	tenant: null,
@@ -17,6 +18,7 @@ const EMPTY_CTX: App.UserContext = {
 	activeSession: null,
 };
 
+/** Load the caller's primary membership, tenant settings, subscription, and active register session. */
 export async function resolveUserContext(userId: string): Promise<App.UserContext> {
 	const db = getDb();
 
@@ -54,6 +56,7 @@ export async function resolveUserContext(userId: string): Promise<App.UserContex
 	const role = MEMBER_ROLES.includes(memRow.role) ? memRow.role : "staff";
 
 	return {
+		facilityIds: fids,
 		membership: {
 			role,
 			tenantId: memRow.tenantId,

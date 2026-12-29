@@ -1,3 +1,4 @@
+/** Escape text for safe interpolation into HTML. */
 export function escapeHtml(value: string): string {
 	return value
 		.replace(/&/g, "&amp;")

@@ -33,10 +33,9 @@ type Props = {
 	products: Product[];
 	categories?: CategoryPartial[];
 	activeSession: { id: string } | null;
-	user: { id: string; tenantId: string | null; facilityId: string | null };
 };
 
-let { open = $bindable(), products, categories = [], activeSession, user }: Props = $props();
+let { open = $bindable(), products, categories = [], activeSession }: Props = $props();
 
 let selectedCategory = $state<string | null>(null);
 let cart = $state<CartItem[]>([]);
@@ -56,29 +55,27 @@ const rootCategories = $derived(categories.filter((c) => !c.parentId));
 let searchResults = $state<Product[]>([]);
 
 $effect(() => {
-	const q = searchQuery;
-	let timeout: ReturnType<typeof setTimeout> | null = null;
-	let cancelled = false;
-
-	if (q.trim() && user.facilityId) {
-		timeout = setTimeout(async () => {
-			if (cancelled) return;
-			try {
-				const data = await api("products.search", ProductSearchResponseSchema, {
-					data: { searchText: q },
-				});
-				if (!cancelled) searchResults = data ?? [];
-			} catch {
-				if (!cancelled) searchResults = [];
-			}
-		}, 200);
-	} else {
+	const q = searchQuery.trim();
+	if (!q) {
 		searchResults = [];
+		return;
 	}
 
+	const controller = new AbortController();
+	const timeout = setTimeout(async () => {
+		try {
+			searchResults = await api("products.search", ProductSearchResponseSchema, {
+				data: { searchText: q },
+				signal: controller.signal,
+			});
+		} catch {
+			if (!controller.signal.aborted) searchResults = [];
+		}
+	}, 200);
+
 	return () => {
-		cancelled = true;
-		if (timeout) clearTimeout(timeout);
+		clearTimeout(timeout);
+		controller.abort();
 	};
 });
 
@@ -88,9 +85,9 @@ const filteredProducts = $derived.by(() => {
 	return products.filter((p) => p.categoryId === selectedCategory);
 });
 
-const subtotal = $derived(
-	cart.reduce((s, i) => s + (i.isTreat ? 0 : i.product.price * i.quantity), 0),
-);
+const lineTotal = (item: CartItem): number =>
+	item.isTreat ? 0 : item.product.price * item.quantity;
+const subtotal = $derived(cart.reduce((s, i) => s + lineTotal(i), 0));
 const discount = $derived(couponCount * COUPON_VALUE);
 const total = $derived(Math.max(0, subtotal - discount));
 const treatCount = $derived(cart.reduce((s, i) => s + (i.isTreat ? i.quantity : 0), 0));
@@ -100,7 +97,6 @@ function addToCart(product: Product) {
 	const existing = cart.find((i) => i.product.id === product.id && !i.isTreat);
 	if (existing) existing.quantity++;
 	else cart.push({ product, quantity: 1, isTreat: false });
-	cart = [...cart];
 	lastOrderData = null;
 }
 
@@ -118,7 +114,6 @@ function toggleTreat(idx: number) {
 	const item = cart[idx];
 	if (!item) return;
 	item.isTreat = !item.isTreat;
-	cart = [...cart];
 }
 
 function clearCart() {
@@ -172,6 +167,7 @@ async function submitOrder(): Promise<void> {
 				<button
 					class="md:hidden flex-center justify-center w-10 h-10 rounded-full bg-muted"
 					onclick={close}
+					aria-label={t("common.close")}
 				>
 					<X class="icon-md" />
 				</button>
@@ -181,6 +177,7 @@ async function submitOrder(): Promise<void> {
 				<button
 					class="md:hidden relative flex-center justify-center w-12 h-12 rounded-xl bg-primary text-primary-foreground active:scale-95 transition-transform"
 					onclick={() => showCart = !showCart}
+					aria-label={t("orders.cart")}
 				>
 					<ShoppingCart class="icon-md" />
 					{#if cartItemCount > 0}
@@ -192,6 +189,7 @@ async function submitOrder(): Promise<void> {
 				<button
 					class="hidden md:flex-center justify-center w-10 h-10 rounded-full hover:bg-muted transition-colors"
 					onclick={close}
+					aria-label={t("common.close")}
 				>
 					<X class="icon-md" />
 				</button>
@@ -290,6 +288,7 @@ async function submitOrder(): Promise<void> {
 						<button
 							class="md:hidden flex-center justify-center w-10 h-10 rounded-full bg-muted active:scale-95 transition-transform"
 							onclick={() => showCart = false}
+							aria-label={t("common.close")}
 						>
 							<X class="icon-md" />
 						</button>
@@ -329,6 +328,7 @@ async function submitOrder(): Promise<void> {
 									<button
 										class="shrink-0 w-8 h-8 flex-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
 										onclick={() => { cart = cart.filter((_, i) => i !== idx); }}
+										aria-label={t("common.remove")}
 									>
 										<X class="icon-sm" />
 									</button>
@@ -338,6 +338,7 @@ async function submitOrder(): Promise<void> {
 										<button
 											class="w-10 h-10 flex-center justify-center rounded-xl border-2 hover:bg-muted active:scale-95 transition-all"
 											onclick={() => updateQuantity(idx, -1)}
+											aria-label={t("common.decrease")}
 										>
 											<Minus class="icon-sm" />
 										</button>
@@ -345,6 +346,7 @@ async function submitOrder(): Promise<void> {
 										<button
 											class="w-10 h-10 flex-center justify-center rounded-xl border-2 hover:bg-muted active:scale-95 transition-all"
 											onclick={() => updateQuantity(idx, 1)}
+											aria-label={t("common.increase")}
 										>
 											<Plus class="icon-sm" />
 										</button>
@@ -353,6 +355,7 @@ async function submitOrder(): Promise<void> {
 										<button
 											class="h-10 px-3 flex-center gap-1.5 rounded-xl text-sm font-medium transition-all active:scale-95 {item.isTreat ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' : 'border-2 hover:bg-muted'}"
 											onclick={() => toggleTreat(idx)}
+											aria-label={t("orders.treat")}
 										>
 											<Gift class="icon-sm" />
 											{#if item.isTreat}{t("orders.treat")}{/if}
@@ -376,6 +379,7 @@ async function submitOrder(): Promise<void> {
 									class="w-10 h-10 flex-center justify-center rounded-xl border-2 hover:bg-muted active:scale-95 transition-all disabled:opacity-50"
 									onclick={() => couponCount = Math.max(0, couponCount - 1)}
 									disabled={couponCount === 0}
+									aria-label={t("common.decrease")}
 								>
 									<Minus class="icon-sm" />
 								</button>
@@ -383,6 +387,7 @@ async function submitOrder(): Promise<void> {
 								<button
 									class="w-10 h-10 flex-center justify-center rounded-xl border-2 hover:bg-muted active:scale-95 transition-all"
 									onclick={() => couponCount++}
+									aria-label={t("common.increase")}
 								>
 									<Plus class="icon-sm" />
 								</button>

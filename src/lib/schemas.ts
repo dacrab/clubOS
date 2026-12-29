@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLAN_IDS } from "#lib/config/plans.js";
 import {
 	CURRENCY_CODES,
 	DATE_FORMATS,
@@ -23,9 +24,9 @@ const IsoDateSchema = z
 	.string()
 	.refine((s) => !Number.isNaN(Date.parse(s)), { message: "Invalid date string" });
 
-export const BookingIdSchema = z.string().uuid();
+export const UuidSchema = z.uuid();
 
-const PlanIdSchema = z.enum(["basic", "pro", "enterprise"]);
+const PlanIdSchema = z.enum(PLAN_IDS);
 
 const DbActionSchema = z.enum(DB_ACTIONS);
 
@@ -39,17 +40,17 @@ export const BookingConflictFilterSchema = z.object({
 	type: BookingTypeSchema.optional(),
 	startsAt: IsoDateSchema,
 	endsAt: IsoDateSchema,
-	excludeId: z.string().uuid().optional(),
+	excludeId: UuidSchema.optional(),
 });
 
 export const RegisterSessionCloseFilterSchema = z.object({
-	sessionId: z.string().uuid(),
+	sessionId: UuidSchema,
 	closingCash: z.number().optional(),
 	notes: z.string().nullable().optional(),
 });
 
 export const OrderCreateFilterSchema = z.object({
-	sessionId: z.string().uuid(),
+	sessionId: UuidSchema,
 	items: z
 		.array(
 			z.object({
@@ -62,7 +63,7 @@ export const OrderCreateFilterSchema = z.object({
 	couponCount: z.number().int().min(0).optional(),
 });
 
-const ProductFormSchema = z
+export const ProductFormSchema = z
 	.object({
 		name: z.string().min(1),
 		description: z.string().nullable().optional(),
@@ -80,7 +81,7 @@ const ProductFormSchema = z
 		imageUrl: v.imageUrl ?? null,
 	}));
 
-const CategoryFormSchema = z
+export const CategoryFormSchema = z
 	.object({
 		name: z.string().min(1),
 		description: z.string().nullable().optional(),
@@ -105,7 +106,7 @@ export function parseBookingDetails(value: unknown): BookingDetails {
 	return BookingDetailsSchema.parse(value ?? {});
 }
 
-const BookingFormSchema = z
+export const BookingFormSchema = z
 	.object({
 		type: BookingTypeSchema,
 		customerName: z.string().min(1),
@@ -133,7 +134,7 @@ const BookingFormSchema = z
 		details: v.details ?? {},
 	}));
 
-const RegisterSessionOpenSchema = z
+export const RegisterSessionOpenSchema = z
 	.object({
 		openingCash: z.number().min(0).optional(),
 		openedAt: IsoDateSchema.optional(),
@@ -143,14 +144,12 @@ const RegisterSessionOpenSchema = z
 		...(v.openedAt ? { openedAt: new Date(v.openedAt) } : {}),
 	}));
 
-export { BookingFormSchema, CategoryFormSchema, ProductFormSchema, RegisterSessionOpenSchema };
-
 export const CheckoutBodySchema = z.object({
 	planId: PlanIdSchema,
 });
 
 export const BookingConfirmBodySchema = z.object({
-	id: BookingIdSchema,
+	id: UuidSchema,
 });
 
 export const OnboardingBodySchema = z.object({
@@ -162,7 +161,7 @@ export const OnboardingBodySchema = z.object({
 		name: z.string().min(1, "Facility name is required"),
 		address: z.string().nullable().optional(),
 		phone: z.string().nullable().optional(),
-		email: z.string().email().nullable().optional().or(z.literal("")),
+		email: z.email().nullable().optional().or(z.literal("")),
 		timezone: z.string().nullable().optional(),
 	}),
 	createTrial: z.boolean().optional(),
@@ -189,7 +188,7 @@ export function parseTenantSettings(value: unknown): Partial<TenantSettings> {
 }
 
 export const AdminUserCreateSchema = z.object({
-	email: z.string().email(),
+	email: z.email(),
 	fullName: z.string().min(1),
 	password: z.string().min(6),
 	role: MemberRoleSchema,
@@ -199,7 +198,7 @@ export const AdminUserUpdateSchema = z.object({
 	id: z.string().min(1),
 	fullName: z.string().optional(),
 	role: MemberRoleSchema.optional(),
-	password: z.string().optional(),
+	password: z.string().min(6).optional(),
 });
 
 export const AdminUserDeleteSchema = z.object({
@@ -217,7 +216,6 @@ const ProductResponseSchema = z.object({
 	stockQuantity: z.number().int(),
 	trackInventory: z.boolean(),
 	imageUrl: z.string().nullable(),
-	searchVector: z.string().nullable(),
 	createdAt: z.coerce.date(),
 	updatedAt: z.coerce.date(),
 	createdBy: z.string().nullable(),
@@ -230,9 +228,9 @@ export const BookingConflictResponseSchema = z.object({
 });
 
 export const BookingInsertResponseSchema = z.object({
-	id: z.string().uuid(),
+	id: UuidSchema,
 });
 
 export const OrderCreateResponseSchema = z.object({
-	id: z.string().uuid(),
+	id: UuidSchema,
 });

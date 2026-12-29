@@ -6,14 +6,13 @@ import type { MemberRole } from "#lib/types/database.js";
 declare global {
 	namespace App {
 		interface Locals {
-			auth:
-				| import("svelte-clerk/server").AuthObject
-				| ((opts?: import("@clerk/backend").AuthObject) => import("@clerk/backend").AuthObject);
+			auth: (opts?: import("@clerk/backend").AuthObject) => import("@clerk/backend").AuthObject;
 			userId: string | null;
 			userCtx: UserContext | null;
 		}
 
 		interface UserContext {
+			facilityIds: string[];
 			membership: {
 				role: MemberRole;
 				tenantId: string;

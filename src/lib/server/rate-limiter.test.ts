@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const now = vi.hoisted(() => ({ value: Date.now() }));
-const envState = vi.hoisted(() => ({ env: {} as Record<string, string | undefined> }));
+const envState = vi.hoisted(() => {
+	const env: Record<string, string | undefined> = {};
+	return { env };
+});
 
 vi.mock("$app/env/private", () => ({
 	get UPSTASH_REDIS_REST_URL() {
@@ -23,7 +26,7 @@ beforeEach(() => {
 	for (const key of Object.keys(envState.env)) delete envState.env[key];
 	fetchMock.mockReset();
 	__resetMemoryStore();
-	vi.spyOn(console, "warn").mockImplementation(() => {});
+	vi.spyOn(process, "emitWarning").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -84,10 +87,10 @@ describe("checkRateLimit (upstash store)", () => {
 		const result = await checkRateLimit("ip:1.2.3.4", "burst");
 
 		expect(fetchMock).toHaveBeenCalledOnce();
-		const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+		const [url, init] = fetchMock.mock.calls[0] ?? [];
 		expect(url).toBe("https://example.upstash.io/pipeline");
-		expect((init.headers as Record<string, string>)["authorization"]).toBe("Bearer tok");
-		expect(JSON.parse(String(init.body))).toEqual([
+		expect(new Headers(init?.headers).get("authorization")).toBe("Bearer tok");
+		expect(JSON.parse(String(init?.body))).toEqual([
 			["INCR", "burst:ip:1.2.3.4"],
 			["EXPIRE", "burst:ip:1.2.3.4", "10", "NX"],
 			["PTTL", "burst:ip:1.2.3.4"],
@@ -111,7 +114,7 @@ describe("checkRateLimit (upstash store)", () => {
 		const second = await checkRateLimit("ip:fail-open", "burst");
 		expect(first.allowed).toBe(true);
 		expect(second.allowed).toBe(true);
-		expect(console.warn).toHaveBeenCalledTimes(1);
+		expect(process.emitWarning).toHaveBeenCalledTimes(1);
 
 		// The fallback hit went through the memory store.
 		for (let i = 0; i < 28; i++) await checkRateLimit("ip:fail-open", "burst");

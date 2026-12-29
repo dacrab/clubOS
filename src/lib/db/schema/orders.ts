@@ -36,6 +36,7 @@ export const orders = pgTable(
 			sql`${table.totalAmount} = GREATEST(${table.subtotal} - ${table.discountAmount}, 0)`,
 		),
 		index("orders_facility_created_idx").on(table.facilityId, table.createdAt),
+		index("orders_created_by_idx").on(table.createdBy),
 		index("orders_session_idx").on(table.sessionId),
 	],
 );

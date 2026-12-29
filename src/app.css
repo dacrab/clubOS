@@ -6,13 +6,11 @@
 	--radius: 0.5rem;
 	--font-sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-	/* Animation timing */
 	--duration-fast: 150ms;
 	--duration-normal: 200ms;
 	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 	--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
-	/* Light Mode */
 	--background: oklch(0.99 0 0);
 	--foreground: oklch(0.15 0.01 250);
 	--muted: oklch(0.96 0.005 250);
@@ -120,12 +118,10 @@
 }
 
 @layer components {
-	/* Public page root wrapper (login, signup, billing, onboarding) */
 	.page-public {
 		@apply flex min-h-screen flex-col bg-background;
 	}
 
-	/* Popover/dropdown/select shared animation class */
 	.popover-anim {
 		animation: fadeSlideIn var(--duration-normal) var(--ease-out);
 	}

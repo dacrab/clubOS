@@ -38,6 +38,7 @@ const GREEK_MAP: Record<string, string> = {
 	ω: "o",
 };
 
+/** Derive a URL-safe tenant slug, transliterating Greek characters. */
 function slugify(name: string): string {
 	const transliterated = [...name.toLowerCase()].map((ch) => GREEK_MAP[ch] ?? ch).join("");
 	return transliterated
@@ -121,7 +122,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	} catch (err) {
 		const mapped = mapDbError(err);
 		if (mapped) return Response.json({ error: mapped.message }, { status: mapped.status });
-		const message = err instanceof Error ? err.message : "Unknown error";
-		return Response.json({ error: `Failed to complete onboarding: ${message}` }, { status: 500 });
+		return Response.json({ error: "Failed to complete onboarding" }, { status: 500 });
 	}
 };

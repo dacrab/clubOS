@@ -10,6 +10,7 @@ import {
 	AdminUserUpdateSchema,
 } from "#lib/schemas.js";
 import { type AdminCtx, canAssign, requireAdmin } from "#lib/server/admin-helpers.js";
+import type { MemberRole } from "#lib/types/database.js";
 import type { RequestHandler } from "./$types";
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -29,25 +30,30 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		publicMetadata: { role },
 	});
 
-	const db = getDb();
-	await db.insert(users).values({ id: clerkUser.id, fullName }).onConflictDoNothing();
-	await db.insert(memberships).values({
-		userId: clerkUser.id,
-		tenantId: ctx.tenantId,
-		role,
-		isPrimary: true,
-	});
+	try {
+		const db = getDb();
+		await db.insert(users).values({ id: clerkUser.id, fullName }).onConflictDoNothing();
+		await db.insert(memberships).values({
+			userId: clerkUser.id,
+			tenantId: ctx.tenantId,
+			role,
+			isPrimary: true,
+		});
+	} catch (err) {
+		await clerkClient.users.deleteUser(clerkUser.id).catch(() => {});
+		throw err;
+	}
 
 	return Response.json({ id: clerkUser.id });
 };
 
-async function inTenant(userId: string, tenantId: string): Promise<boolean> {
+async function targetRole(userId: string, tenantId: string): Promise<MemberRole | null> {
 	const rows = await getDb()
-		.select({ tenantId: memberships.tenantId })
+		.select({ role: memberships.role })
 		.from(memberships)
 		.where(and(eq(memberships.userId, userId), eq(memberships.tenantId, tenantId)))
 		.limit(1);
-	return rows.length > 0;
+	return rows[0]?.role ?? null;
 }
 
 async function updateUser(
@@ -55,11 +61,15 @@ async function updateUser(
 	ctx: AdminCtx,
 	data: z.infer<typeof AdminUserUpdateSchema>,
 ): Promise<Response> {
-	if (!(await inTenant(id, ctx.tenantId)))
-		return new Response("User not found in your tenant", { status: 404 });
+	const current = await targetRole(id, ctx.tenantId);
+	if (!current) return new Response("User not found in your tenant", { status: 404 });
 
 	const db = getDb();
 	const { fullName, role, password } = data;
+	if (current === "owner" && ctx.callerRole !== "owner")
+		return new Response("Cannot modify an owner", { status: 403 });
+	if (role && role !== current && id === ctx.callerId)
+		return new Response("Cannot change your own role", { status: 400 });
 	if (role && !canAssign(ctx.callerRole, role))
 		return new Response("Cannot assign higher privileges", { status: 403 });
 
@@ -92,9 +102,18 @@ export const DELETE: RequestHandler = async ({ request, locals }) => {
 	const parsed = AdminUserDeleteSchema.safeParse(await request.json().catch(() => ({})));
 	if (!parsed.success) return new Response("Missing id", { status: 400 });
 
-	if (!(await inTenant(parsed.data.id, ctx.tenantId)))
-		return new Response("User not found in your tenant", { status: 404 });
+	const id = parsed.data.id;
+	const current = await targetRole(id, ctx.tenantId);
+	if (!current) return new Response("User not found in your tenant", { status: 404 });
+	if (current === "owner" && ctx.callerRole !== "owner")
+		return new Response("Cannot delete an owner", { status: 403 });
+	if (id === ctx.callerId) return new Response("Cannot delete yourself", { status: 400 });
 
-	await clerkClient.users.deleteUser(parsed.data.id);
+	await clerkClient.users.deleteUser(id);
+	const db = getDb();
+	await db
+		.delete(memberships)
+		.where(and(eq(memberships.userId, id), eq(memberships.tenantId, ctx.tenantId)));
+	await db.delete(users).where(eq(users.id, id));
 	return new Response(null, { status: 204 });
 };

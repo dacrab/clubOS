@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { isRecord } from "#lib/utils/helpers.js";
 import el from "./el.json";
 import en from "./en.json";
 import { i18n, t } from "./index.svelte";
@@ -12,7 +13,7 @@ const getKeys = (obj: unknown, prefix = ""): string[] => {
 };
 
 const getValue = (obj: unknown, path: string): unknown =>
-	path.split(".").reduce((a: unknown, p) => (a as Record<string, unknown>)?.[p], obj);
+	path.split(".").reduce<unknown>((acc, key) => (isRecord(acc) ? acc[key] : undefined), obj);
 
 describe("i18n", () => {
 	it("en and el have matching keys", () => {
@@ -53,6 +54,11 @@ describe("t()", () => {
 
 	it("keeps placeholder tokens verbatim when there are no params", () => {
 		expect(t("common.deleteConfirm")).toBe("Delete {name}?");
+	});
+
+	it("interpolates placeholders from params", () => {
+		expect(t("common.deleteConfirm", { name: "Coffee" })).toBe("Delete Coffee?");
+		expect(t("common.kidsAndAdults", { kids: 2, adults: 3 })).toBe("2 kids, 3 adults");
 	});
 
 	it("returns the key for a nested object (not a leaf string)", () => {

@@ -5,7 +5,8 @@ import EmptyState from "#lib/components/layout/empty-state.svelte";
 import PageHeader from "#lib/components/layout/page-header.svelte";
 import Badge from "#lib/components/ui/badge/badge.svelte";
 import Button from "#lib/components/ui/button/button.svelte";
-import Card, { CardContent } from "#lib/components/ui/card/card.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
 import ConfirmDelete from "#lib/components/ui/confirm-delete/confirm-delete.svelte";
 import DatePicker from "#lib/components/ui/date-picker/date-time-picker.svelte";
 import FormDialog from "#lib/components/ui/form-dialog/form-dialog.svelte";
@@ -16,13 +17,12 @@ import Select from "#lib/components/ui/select/select.svelte";
 import SelectContent from "#lib/components/ui/select/select-content.svelte";
 import SelectItem from "#lib/components/ui/select/select-item.svelte";
 import SelectTrigger from "#lib/components/ui/select/select-trigger.svelte";
-import Table, {
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "#lib/components/ui/table/table.svelte";
+import Table from "#lib/components/ui/table/table.svelte";
+import TableBody from "#lib/components/ui/table/table-body.svelte";
+import TableCell from "#lib/components/ui/table/table-cell.svelte";
+import TableHead from "#lib/components/ui/table/table-head.svelte";
+import TableHeader from "#lib/components/ui/table/table-header.svelte";
+import TableRow from "#lib/components/ui/table/table-row.svelte";
 import Textarea from "#lib/components/ui/textarea/textarea.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import { BookingConflictResponseSchema, BookingInsertResponseSchema } from "#lib/schemas.js";
@@ -34,7 +34,7 @@ import {
 	type BookingStatus,
 	type BookingType,
 } from "#lib/types/database.js";
-import { api, apiVoid } from "#lib/utils/api.js";
+import { api, apiRequest, apiVoid } from "#lib/utils/api.js";
 import { runCrud } from "#lib/utils/crud.js";
 import { fmtDate, formatDateTimeLocal, tomorrowAt } from "#lib/utils/format.js";
 import { getBookingStatusBadgeVariant } from "#lib/utils/helpers.js";
@@ -156,22 +156,16 @@ async function handleSave(): Promise<void> {
 			}
 			if (editingItem) {
 				await apiVoid("bookings.update", { data: payload, filter: { id: editingItem.id } });
-				return {};
+				return;
 			}
 			const result = await api("bookings.insert", BookingInsertResponseSchema, { data: payload });
 			newId = result.id;
-			return {};
 		});
 		if (ok) {
 			showDialog = false;
 			if (newId && payload.customerEmail) {
-				fetch("/api/booking/confirm", {
-					method: "POST",
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify({ id: newId }),
-				}).catch((err) => {
-					// biome-ignore lint/suspicious/noConsole: intentional error logging for email failures
-					console.error("Failed to send booking confirmation email", err);
+				apiRequest("/api/booking/confirm", "POST", { id: newId }).catch(() => {
+					toast.error(t("bookings.emailFailed"));
 				});
 			}
 		}
@@ -188,7 +182,6 @@ async function confirmDelete(): Promise<void> {
 	const target = deleteTarget;
 	const ok = await runCrud(async () => {
 		await apiVoid("bookings.delete", { filter: { id: target.id } });
-		return {};
 	});
 	if (ok) deleteOpen = false;
 }
@@ -247,13 +240,14 @@ async function confirmDelete(): Promise<void> {
 							<TableCell>{fmtDate(item.startsAt)}</TableCell>
 							{#if isBirthday}
 								<TableCell>
-									{t("common.kidsAndAdults")
-										.replace("{kids}", String(details.num_children ?? 0))
-										.replace("{adults}", String(details.num_adults ?? 0))}
+									{t("common.kidsAndAdults", {
+										kids: details.num_children ?? 0,
+										adults: details.num_adults ?? 0,
+									})}
 								</TableCell>
 							{:else}
 								<TableCell>
-									<Badge variant="outline">{t("common.field").replace("{number}", String(details.field_number ?? 1))}</Badge>
+									<Badge variant="outline">{t("common.field", { number: details.field_number ?? 1 })}</Badge>
 								</TableCell>
 								<TableCell>{details.num_players ?? 0}</TableCell>
 							{/if}
@@ -262,10 +256,10 @@ async function confirmDelete(): Promise<void> {
 							</TableCell>
 							<TableCell>
 								<div class="flex items-center gap-1">
-									<Button variant="ghost" size="icon-sm" onclick={() => openDialog(item)}>
+									<Button variant="ghost" size="icon-sm" onclick={() => openDialog(item)} aria-label={t("common.edit")}>
 										<Pencil class="h-4 w-4" />
 									</Button>
-									<Button variant="ghost" size="icon-sm" onclick={() => { deleteTarget = item; deleteOpen = true; }}>
+									<Button variant="ghost" size="icon-sm" onclick={() => { deleteTarget = item; deleteOpen = true; }} aria-label={t("common.delete")}>
 										<Trash2 class="h-4 w-4" />
 									</Button>
 								</div>
@@ -289,7 +283,7 @@ async function confirmDelete(): Promise<void> {
 		<Input id="phone" bind:value={formData.customerPhone} required />
 	</div>
 	<div class="space-y-2">
-		<Label for="email">Email</Label>
+		<Label for="email">{t("users.email")}</Label>
 		<Input id="email" type="email" bind:value={formData.customerEmail} placeholder="customer@example.com" />
 	</div>
 	<div class="space-y-2">

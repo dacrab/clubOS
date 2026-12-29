@@ -1,6 +1,7 @@
 <script lang="ts">
 import { ChevronDown } from "@lucide/svelte";
 import { Select as SelectPrimitive } from "bits-ui";
+import { t } from "#lib/i18n/index.svelte.js";
 import { cn } from "#lib/utils/cn.js";
 
 type Props = {
@@ -9,7 +10,7 @@ type Props = {
 	selected?: string;
 };
 
-let { class: className = "", placeholder = "Select...", selected }: Props = $props();
+let { class: className = "", placeholder = t("common.select"), selected }: Props = $props();
 </script>
 
 <SelectPrimitive.Trigger>

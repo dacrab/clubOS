@@ -31,5 +31,6 @@ export const bookings = pgTable(
 		check("bookings_time_order", sql`${table.endsAt} > ${table.startsAt}`),
 		check("bookings_details_is_object", sql`jsonb_typeof(${table.details}) = 'object'`),
 		index("bookings_facility_type_starts_idx").on(table.facilityId, table.type, table.startsAt),
+		index("bookings_created_by_idx").on(table.createdBy),
 	],
 );

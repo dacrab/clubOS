@@ -26,13 +26,8 @@ async function parseOkBody(res: Response): Promise<unknown> {
 	}
 }
 
-async function callDbAction(action: DbAction, opts?: ApiOptions): Promise<unknown> {
-	const res = await fetch("/api/db", {
-		method: "POST",
-		headers: { "content-type": "application/json" },
-		body: JSON.stringify({ action, data: opts?.data, filter: opts?.filter }),
-		...(opts?.signal ? { signal: opts.signal } : {}),
-	});
+async function request(url: string, init: RequestInit): Promise<unknown> {
+	const res = await fetch(url, init);
 	if (!res.ok) throw new Error(await errorMessage(res));
 	const payload = await parseOkBody(res);
 	const record = isRecord(payload) ? payload : null;
@@ -42,6 +37,15 @@ async function callDbAction(action: DbAction, opts?: ApiOptions): Promise<unknow
 		);
 	}
 	return payload;
+}
+
+async function callDbAction(action: DbAction, opts?: ApiOptions): Promise<unknown> {
+	return request("/api/db", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ action, data: opts?.data, filter: opts?.filter }),
+		...(opts?.signal ? { signal: opts.signal } : {}),
+	});
 }
 
 /** Call a /api/db action and validate its response against the expected schema. */
@@ -66,15 +70,13 @@ export async function apiRequest(
 	method: string,
 	body?: unknown,
 	opts?: { signal?: AbortSignal },
-): Promise<void> {
-	const res = await fetch(url, {
+): Promise<unknown> {
+	return request(url, {
 		method,
 		headers: { "content-type": "application/json" },
 		...(body ? { body: JSON.stringify(body) } : {}),
 		...(opts?.signal ? { signal: opts.signal } : {}),
 	});
-	if (!res.ok) throw new Error(await errorMessage(res));
-	await parseOkBody(res);
 }
 
 /** Prefer a JSON `{ error }` payload; fall back to plain text (e.g. users API). */

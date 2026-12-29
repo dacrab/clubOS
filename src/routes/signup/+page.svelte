@@ -1,12 +1,11 @@
 <script lang="ts">
 import { SignUp } from "svelte-clerk";
 import Header from "#lib/components/layout/header.svelte";
-import Card, {
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#lib/components/ui/card/card.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
+import CardDescription from "#lib/components/ui/card/card-description.svelte";
+import CardHeader from "#lib/components/ui/card/card-header.svelte";
+import CardTitle from "#lib/components/ui/card/card-title.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 </script>
 

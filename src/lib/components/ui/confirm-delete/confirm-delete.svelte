@@ -22,7 +22,7 @@ let { open = $bindable(), name, onconfirm, oncancel }: Props = $props();
 	<DialogContent>
 		<DialogHeader>
 			<DialogTitle>{t("common.delete")}</DialogTitle>
-			<DialogDescription>{t("common.deleteConfirm").replace("{name}", name)}</DialogDescription>
+			<DialogDescription>{t("common.deleteConfirm", { name })}</DialogDescription>
 		</DialogHeader>
 		<DialogFooter>
 			<Button variant="outline" onclick={oncancel}>{t("common.cancel")}</Button>

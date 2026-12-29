@@ -2,22 +2,15 @@ import { and, desc, ilike, sql } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
 import { orders } from "#lib/db/schema/orders.js";
 import { loadOrderViews } from "#lib/server/order-views.js";
-import { type DataScope, facilityFilter, resolveFacilityIds } from "#lib/server/scope.js";
-import type { OrderView } from "#lib/types/database.js";
+import { PER_PAGE, pageCount, parsePageQuery } from "#lib/server/pagination.js";
+import { facilityFilter } from "#lib/server/scope.js";
 import { escapeLike } from "#lib/utils/helpers.js";
 import type { PageServerLoad } from "./$types";
 
-const PER_PAGE = 25;
-
 export const load: PageServerLoad = async ({ parent, url }) => {
-	const { user } = await parent();
+	const { facilityIds: fids } = await parent();
 	const db = getDb();
-	const scope: DataScope = { tenantId: user.tenantId, facilityId: user.facilityId };
-	const fids = await resolveFacilityIds(scope);
-
-	const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
-	const search = url.searchParams.get("search") ?? "";
-	const from = (page - 1) * PER_PAGE;
+	const { page, from, search } = parsePageQuery(url);
 
 	if (!fids.length) return { orders: [], page, totalPages: 0, search };
 
@@ -38,12 +31,10 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 	]);
 	const totalCount = Number(countResult[0]?.count ?? 0);
 
-	const ordersWithItems: OrderView[] = await loadOrderViews(ordersResult);
-
 	return {
-		orders: ordersWithItems,
+		orders: await loadOrderViews(ordersResult),
 		page,
-		totalPages: Math.ceil(totalCount / PER_PAGE),
+		totalPages: pageCount(totalCount),
 		search,
 	};
 };

@@ -26,7 +26,15 @@
 		"kidsAndAdults": "{kids} παιδιά, {adults} ενήλικες",
 		"previous": "Προηγούμενο",
 		"next": "Επόμενο",
-		"retry": "Επανάληψη"
+		"retry": "Επανάληψη",
+		"close": "Κλείσιμο",
+		"remove": "Αφαίρεση",
+		"decrease": "Μείωση",
+		"increase": "Αύξηση",
+		"select": "Επιλέξτε...",
+		"selectDate": "Επιλέξτε ημερομηνία...",
+		"preview": "Προεπισκόπηση",
+		"toggleSidebar": "Εναλλαγή πλευρικής γραμμής"
 	},
 	"nav": {
 		"dashboard": "Πίνακας Ελέγχου",
@@ -172,6 +180,7 @@
 		"coupons": "Κουπόνια",
 		"treats": "Κεράσματα",
 		"treat": "Κέρασμα",
+		"unknown": "Άγνωστο",
 		"submitOrder": "Υποβολή Παραγγελίας",
 		"cart": "Καλάθι",
 		"emptyCart": "Το καλάθι είναι άδειο",
@@ -234,6 +243,7 @@
 		"customerPhone": "Τηλέφωνο",
 		"dateTime": "Ημερομηνία & Ώρα",
 		"thisMonth": "Αυτός ο Μήνας",
+		"emailFailed": "Αποθηκεύτηκε, αλλά το email επιβεβαίωσης δεν στάλθηκε",
 		"upcomingBirthdays": "Επερχόμενα Γενέθλια",
 		"upcomingFootball": "Κρατήσεις Γηπέδων",
 		"footballDesc": "Διαχείριση κρατήσεων γηπέδων",

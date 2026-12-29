@@ -1,6 +1,6 @@
 <script lang="ts">
 import {
-	BarChart3,
+	ChartColumn,
 	DollarSign,
 	Layers,
 	Package,
@@ -14,7 +14,10 @@ import RecentOrders from "#lib/components/features/recent-orders.svelte";
 import RevenueChart from "#lib/components/features/revenue-chart.svelte";
 import PageHeader from "#lib/components/layout/page-header.svelte";
 import Button from "#lib/components/ui/button/button.svelte";
-import Card, { CardContent, CardHeader, CardTitle } from "#lib/components/ui/card/card.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
+import CardHeader from "#lib/components/ui/card/card-header.svelte";
+import CardTitle from "#lib/components/ui/card/card-title.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import { fmtCurrency } from "#lib/utils/format.js";
 
@@ -49,17 +52,11 @@ const stats = $derived([
 	},
 ] as const);
 
-const TONE_BG: Record<string, string> = {
-	primary: "bg-primary/10",
-	blue: "bg-blue-500/10",
-	amber: "bg-amber-500/10",
-	emerald: "bg-emerald-500/10",
-};
-const TONE_FG: Record<string, string> = {
-	primary: "text-primary",
-	blue: "text-blue-500",
-	amber: "text-amber-500",
-	emerald: "text-emerald-500",
+const TONES: Record<string, { bg: string; fg: string }> = {
+	primary: { bg: "bg-primary/10", fg: "text-primary" },
+	blue: { bg: "bg-blue-500/10", fg: "text-blue-500" },
+	amber: { bg: "bg-amber-500/10", fg: "text-amber-500" },
+	emerald: { bg: "bg-emerald-500/10", fg: "text-emerald-500" },
 };
 </script>
 
@@ -78,8 +75,9 @@ const TONE_FG: Record<string, string> = {
 			<Card class="hover-lift">
 				<CardHeader class="flex flex-row flex-between pb-2">
 					<CardTitle class="text-sm font-medium">{s.label}</CardTitle>
-					<div class="rounded-lg p-2 {TONE_BG[s.tone]}">
-						<s.icon class="icon-sm {TONE_FG[s.tone]}" />
+					{@const tone = TONES[s.tone]}
+					<div class="rounded-lg p-2 {tone?.bg}">
+						<s.icon class="icon-sm {tone?.fg}" />
 					</div>
 				</CardHeader>
 				<CardContent>
@@ -93,7 +91,7 @@ const TONE_FG: Record<string, string> = {
 		<Card>
 			<CardHeader class="flex flex-row flex-between">
 				<CardTitle class="flex-center gap-2">
-					<BarChart3 class="icon-md text-muted-foreground" />
+					<ChartColumn class="icon-md text-muted-foreground" />
 					{t("dashboard.weeklyRevenue")}
 				</CardTitle>
 			</CardHeader>
@@ -210,5 +208,4 @@ const TONE_FG: Record<string, string> = {
 	products={data.products}
 	categories={data.categories}
 	activeSession={data.activeSession}
-	user={data.user}
 />

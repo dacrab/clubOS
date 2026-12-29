@@ -6,13 +6,12 @@ import DialogContent from "#lib/components/ui/dialog/dialog-content.svelte";
 import DialogHeader from "#lib/components/ui/dialog/dialog-header.svelte";
 import DialogTitle from "#lib/components/ui/dialog/dialog-title.svelte";
 import Separator from "#lib/components/ui/separator/separator.svelte";
-import Table, {
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "#lib/components/ui/table/table.svelte";
+import Table from "#lib/components/ui/table/table.svelte";
+import TableBody from "#lib/components/ui/table/table-body.svelte";
+import TableCell from "#lib/components/ui/table/table-cell.svelte";
+import TableHead from "#lib/components/ui/table/table-head.svelte";
+import TableHeader from "#lib/components/ui/table/table-header.svelte";
+import TableRow from "#lib/components/ui/table/table-row.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import type { OrderView } from "#lib/types/database.js";
 import { fmtCurrency, fmtDate } from "#lib/utils/format.js";
@@ -49,7 +48,7 @@ let { open = $bindable(), order }: Props = $props();
 								<TableRow>
 									<TableCell>
 										<div class="flex items-center gap-2">
-											{item.productRef?.name ?? "Unknown"}
+											{item.productRef?.name ?? t("orders.unknown")}
 											{#if item.isTreat}
 												<Badge variant="secondary" class="text-xs">
 													<Gift class="h-3 w-3 mr-1" />{t("orders.treat")}

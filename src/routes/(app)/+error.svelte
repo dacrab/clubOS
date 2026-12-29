@@ -1,12 +1,11 @@
 <script lang="ts">
-import { AlertTriangle, Home, RotateCcw } from "@lucide/svelte";
+import { House, RotateCcw, TriangleAlert } from "@lucide/svelte";
 import Button from "#lib/components/ui/button/button.svelte";
-import Card, {
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#lib/components/ui/card/card.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
+import CardDescription from "#lib/components/ui/card/card-description.svelte";
+import CardHeader from "#lib/components/ui/card/card-header.svelte";
+import CardTitle from "#lib/components/ui/card/card-title.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import { page } from "$app/state";
 
@@ -23,7 +22,7 @@ const errorInfo = $derived.by(() => {
 	<Card class="w-full max-w-md text-center">
 		<CardHeader>
 			<div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-				<AlertTriangle class="h-8 w-8 text-destructive" />
+				<TriangleAlert class="h-8 w-8 text-destructive" />
 			</div>
 			<CardTitle class="text-2xl">{errorInfo.title}</CardTitle>
 			<CardDescription>{errorInfo.desc}</CardDescription>
@@ -39,7 +38,7 @@ const errorInfo = $derived.by(() => {
 					<RotateCcw class="mr-2 h-4 w-4" />{t("common.retry")}
 				</Button>
 				<Button href="/admin">
-					<Home class="mr-2 h-4 w-4" />{t("nav.dashboard")}
+					<House class="mr-2 h-4 w-4" />{t("nav.dashboard")}
 				</Button>
 			</div>
 		</CardContent>

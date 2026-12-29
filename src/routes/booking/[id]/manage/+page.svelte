@@ -1,10 +1,12 @@
 <script lang="ts">
 import Button from "#lib/components/ui/button/button.svelte";
-import Card, { CardContent, CardHeader, CardTitle } from "#lib/components/ui/card/card.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
+import CardHeader from "#lib/components/ui/card/card-header.svelte";
+import CardTitle from "#lib/components/ui/card/card-title.svelte";
 import Input from "#lib/components/ui/input/input.svelte";
 import Label from "#lib/components/ui/label/label.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
-import { DEFAULT_TIMEZONE } from "#lib/types/database.js";
 
 const { data, form } = $props();
 
@@ -21,7 +23,7 @@ function fmt(value: Date | string): string {
 		year: "numeric",
 		hour: "2-digit",
 		minute: "2-digit",
-		timeZone: DEFAULT_TIMEZONE,
+		timeZone: data.timezone,
 	});
 }
 </script>
@@ -58,25 +60,23 @@ function fmt(value: Date | string): string {
 
 	{#if cancelMode}
 		<form method="POST" action="?/cancel" class="mt-6 space-y-3">
-			<input type="hidden" name="reason" bind:value={cancelReason} />
 			<div class="space-y-2">
 				<Label for="reason">{t("manage.reasonLabel")}</Label>
-				<Input id="reason" bind:value={cancelReason} placeholder={t("manage.reasonPlaceholder")} />
+				<Input id="reason" name="reason" bind:value={cancelReason} placeholder={t("manage.reasonPlaceholder")} />
 			</div>
 			<Button variant="destructive" type="submit">{t("manage.confirmCancellation")}</Button>
-			<Button variant="ghost" onclick={() => { cancelMode = false; }}>{t("manage.keepBooking")}</Button>
+			<Button type="button" variant="ghost" onclick={() => { cancelMode = false; }}>{t("manage.keepBooking")}</Button>
 		</form>
 	{/if}
 
 	{#if rescheduleMode}
 		<form method="POST" action="?/reschedule" class="mt-6 space-y-3">
-			<input type="hidden" name="message" bind:value={rescheduleMessage} />
 			<div class="space-y-2">
 				<Label for="message">{t("manage.messageLabel")}</Label>
-				<Input id="message" bind:value={rescheduleMessage} placeholder={t("manage.messagePlaceholder")} />
+				<Input id="message" name="message" bind:value={rescheduleMessage} placeholder={t("manage.messagePlaceholder")} />
 			</div>
 			<Button type="submit">{t("manage.sendRequest")}</Button>
-			<Button variant="ghost" onclick={() => { rescheduleMode = false; }}>{t("common.cancel")}</Button>
+			<Button type="button" variant="ghost" onclick={() => { rescheduleMode = false; }}>{t("common.cancel")}</Button>
 		</form>
 	{/if}
 

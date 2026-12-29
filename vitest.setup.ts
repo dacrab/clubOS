@@ -1,11 +1,12 @@
-import { vi, beforeEach } from "vitest";
+import { beforeEach, vi } from "vitest";
 
-vi.mock("$app/environment", () => ({ browser: true, dev: true, building: false, version: "test" }));
+vi.mock("$app/env", () => ({ browser: true }));
 
 vi.mock("$app/navigation", () => ({
 	goto: vi.fn(),
 	invalidate: vi.fn(),
 	invalidateAll: vi.fn(),
+	refreshAll: vi.fn(),
 	preloadData: vi.fn(),
 	preloadCode: vi.fn(),
 	afterNavigate: vi.fn(),
@@ -28,25 +29,22 @@ vi.stubGlobal("localStorage", {
 	removeItem: (k: string) => localStore.delete(k),
 	clear: () => localStore.clear(),
 	key: (i: number) => Array.from(localStore.keys())[i] ?? null,
-	get length() { return localStore.size; },
-});
-
-vi.stubGlobal("document", {
-	documentElement: {
-		setAttribute: vi.fn(),
-		getAttribute: vi.fn().mockReturnValue(null),
-		classList: { add: vi.fn(), remove: vi.fn(), toggle: vi.fn(), contains: vi.fn().mockReturnValue(false) },
+	get length() {
+		return localStore.size;
 	},
 });
 
-vi.stubGlobal("matchMedia", vi.fn().mockImplementation((query: string) => ({
-	matches: false,
-	media: query,
-	onchange: null,
-	addEventListener: vi.fn(),
-	removeEventListener: vi.fn(),
-	dispatchEvent: vi.fn(),
-})));
+vi.stubGlobal(
+	"matchMedia",
+	vi.fn().mockImplementation((query: string) => ({
+		matches: false,
+		media: query,
+		onchange: null,
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn(),
+		dispatchEvent: vi.fn(),
+	})),
+);
 
 beforeEach(() => {
 	localStore.clear();

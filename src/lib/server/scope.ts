@@ -22,6 +22,7 @@ export async function resolveFacilityIds(s: DataScope): Promise<string[]> {
 	return rows.map((r) => r.id);
 }
 
+/** Restrict `col` to `ids`; an empty list matches no rows instead of all rows. */
 export function facilityFilter(col: AnyPgColumn, ids: string[]): SQL {
 	return ids.length ? inArray(col, ids) : sql`false`;
 }

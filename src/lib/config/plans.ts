@@ -1,7 +1,8 @@
-export type PlanId = "basic" | "pro" | "enterprise";
+export const PLAN_IDS = ["basic", "pro", "enterprise"] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
 export type PlanIcon = "Building2" | "Users" | "Zap";
 
-interface PlanMeta {
+export interface PlanMeta {
 	id: PlanId;
 	name: string;
 	productId: string;
@@ -69,3 +70,9 @@ export const PLANS_META: readonly PlanMeta[] = [
 export interface PlanData extends PlanMeta {
 	price: string;
 }
+
+export const findPlanById = (id: string): PlanMeta | undefined =>
+	PLANS_META.find((p) => p.id === id);
+
+export const findPlanByProductId = (productId: string | null | undefined): PlanMeta | undefined =>
+	productId ? PLANS_META.find((p) => p.productId === productId) : undefined;

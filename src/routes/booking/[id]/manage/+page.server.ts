@@ -2,12 +2,13 @@ import { error, fail } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
 import { bookings } from "#lib/db/schema/bookings.js";
-import { BookingIdSchema, parseBookingDetails } from "#lib/schemas.js";
+import { facilities } from "#lib/db/schema/facilities.js";
+import { parseBookingDetails, UuidSchema } from "#lib/schemas.js";
 import { verifyBookingToken } from "#lib/server/token.js";
 import type { Actions, PageServerLoad } from "./$types";
 
 function validateAccess(params: { id: string }, url: URL): string {
-	const parsedId = BookingIdSchema.safeParse(params.id);
+	const parsedId = UuidSchema.safeParse(params.id);
 	const token = url.searchParams.get("token");
 	if (!(parsedId.success && token && verifyBookingToken(parsedId.data, token))) {
 		throw error(404, "Booking not found");
@@ -19,11 +20,19 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const bookingId = validateAccess(params, url);
 
 	const db = getDb();
-	const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
+	const [row] = await db
+		.select({ booking: bookings, timezone: facilities.timezone })
+		.from(bookings)
+		.innerJoin(facilities, eq(bookings.facilityId, facilities.id))
+		.where(eq(bookings.id, bookingId))
+		.limit(1);
 
-	if (!booking) throw error(404, "Booking not found");
+	if (!row) throw error(404, "Booking not found");
 
-	return { booking: { ...booking, details: parseBookingDetails(booking.details) } };
+	return {
+		booking: { ...row.booking, details: parseBookingDetails(row.booking.details) },
+		timezone: row.timezone,
+	};
 };
 
 export const actions: Actions = {
@@ -34,7 +43,7 @@ export const actions: Actions = {
 
 		const db = getDb();
 		const [existing] = await db
-			.select({ status: bookings.status })
+			.select({ status: bookings.status, notes: bookings.notes })
 			.from(bookings)
 			.where(eq(bookings.id, bookingId))
 			.limit(1);
@@ -44,13 +53,10 @@ export const actions: Actions = {
 			return fail(400, { error: "Booking is already canceled" });
 		}
 
-		await db
-			.update(bookings)
-			.set({
-				status: "canceled",
-				notes: `Canceled by customer.${reason ? ` Reason: ${reason}` : ""}`,
-			})
-			.where(eq(bookings.id, bookingId));
+		const cancelNote = `Canceled by customer.${reason ? ` Reason: ${reason}` : ""}`;
+		const notes = existing.notes ? `${existing.notes}\n${cancelNote}` : cancelNote;
+
+		await db.update(bookings).set({ status: "canceled", notes }).where(eq(bookings.id, bookingId));
 
 		return { success: true };
 	},
@@ -70,12 +76,10 @@ export const actions: Actions = {
 			.limit(1);
 		if (!existing) return fail(404, { error: "Booking not found" });
 
-		const priorNotes = existing.notes ?? "";
-		const appended = priorNotes
-			? `${priorNotes}\nReschedule requested: ${message}`
-			: `Reschedule requested: ${message}`;
+		const requestNote = `Reschedule requested: ${message}`;
+		const notes = existing.notes ? `${existing.notes}\n${requestNote}` : requestNote;
 
-		await db.update(bookings).set({ notes: appended }).where(eq(bookings.id, bookingId));
+		await db.update(bookings).set({ notes }).where(eq(bookings.id, bookingId));
 
 		return { rescheduleSent: true };
 	},

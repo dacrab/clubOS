@@ -1,5 +1,4 @@
 import { redirect } from "@sveltejs/kit";
-import type { AuthObject } from "svelte-clerk/server";
 import { buildClerkProps } from "svelte-clerk/server";
 import type { LayoutServerLoad } from "./$types";
 
@@ -9,10 +8,8 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	const ctx = locals.userCtx;
 	if (!ctx?.membership) throw redirect(307, "/onboarding");
 
-	const authObj: AuthObject = typeof locals.auth === "function" ? locals.auth() : locals.auth;
-
 	return {
-		...buildClerkProps(authObj),
+		...buildClerkProps(locals.auth()),
 		user: {
 			id: userId,
 			fullName: ctx.profile?.fullName ?? null,
@@ -22,5 +19,6 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		},
 		settings: ctx.tenant?.settings ?? null,
 		activeSession: ctx.activeSession,
+		facilityIds: ctx.facilityIds,
 	};
 };

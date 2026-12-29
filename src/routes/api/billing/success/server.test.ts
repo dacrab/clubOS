@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PLANS_META } from "#lib/config/plans.js";
 
-const { mockGetCheckout, mockUpsert } = vi.hoisted(() => ({
+const { mockGetCheckout, mockUpsert, mockResolveUserContext } = vi.hoisted(() => ({
 	mockGetCheckout: vi.fn(),
 	mockUpsert: vi.fn(),
+	mockResolveUserContext: vi.fn(),
 }));
 
 vi.mock("$app/env/private", () => ({ POLAR_ACCESS_TOKEN: "test-token" }));
+vi.mock("#lib/server/auth.js", () => ({ resolveUserContext: mockResolveUserContext }));
 vi.mock("#lib/server/polar.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("#lib/server/polar.js")>();
 	return { ...actual, getCheckout: mockGetCheckout, upsertSubscription: mockUpsert };
@@ -23,6 +25,7 @@ function get(url: string, userId: string | null = "u1") {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	mockResolveUserContext.mockResolvedValue({ membership: { tenantId: "tenant_1" } });
 });
 
 describe("GET /api/billing/success", () => {
@@ -74,6 +77,21 @@ describe("GET /api/billing/success", () => {
 			currentPeriodEnd: "2026-12-31T00:00:00.000Z",
 			trialEnd: null,
 		});
+	});
+
+	it("rejects a checkout belonging to another tenant", async () => {
+		mockGetCheckout.mockResolvedValueOnce({
+			customer_id: "cust_1",
+			subscription_id: "sub_1",
+			customer_metadata: { tenant_id: "tenant_1" },
+			products: [{ id: "p" }],
+		});
+		mockResolveUserContext.mockResolvedValueOnce({ membership: { tenantId: "tenant_2" } });
+		await expect(get("/api/billing/success?checkout_id=chk_1")).rejects.toMatchObject({
+			status: 307,
+			location: "/billing?error=invalid",
+		});
+		expect(mockUpsert).not.toHaveBeenCalled();
 	});
 
 	it("requires a signed-in user", async () => {

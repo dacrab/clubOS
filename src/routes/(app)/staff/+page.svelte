@@ -4,7 +4,8 @@ import NewSaleDialog from "#lib/components/features/new-sale-dialog.svelte";
 import RecentOrders from "#lib/components/features/recent-orders.svelte";
 import PageHeader from "#lib/components/layout/page-header.svelte";
 import Button from "#lib/components/ui/button/button.svelte";
-import Card, { CardContent } from "#lib/components/ui/card/card.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
 import Dialog from "#lib/components/ui/dialog/dialog.svelte";
 import DialogContent from "#lib/components/ui/dialog/dialog-content.svelte";
 import DialogDescription from "#lib/components/ui/dialog/dialog-description.svelte";
@@ -33,7 +34,6 @@ let processing = $state(false);
 const cashDifference = $derived(countedCash - expectedCash);
 
 async function openRegister(): Promise<void> {
-	if (!data.user.facilityId) return;
 	processing = true;
 	const ok = await runCrud(async () => {
 		await apiVoid("registerSessions.insert", {
@@ -42,7 +42,6 @@ async function openRegister(): Promise<void> {
 				openingCash: 0,
 			},
 		});
-		return {};
 	});
 	processing = false;
 	if (ok) showOpenDialog = false;
@@ -66,7 +65,6 @@ async function closeRegister(): Promise<void> {
 				notes: closingNotes || null,
 			},
 		});
-		return {};
 	});
 	processing = false;
 	if (ok) {
@@ -108,7 +106,7 @@ async function closeRegister(): Promise<void> {
 	{/if}
 </div>
 
-<NewSaleDialog bind:open={showNewSaleDialog} products={data.products} categories={data.categories} activeSession={data.activeSession} user={data.user} />
+<NewSaleDialog bind:open={showNewSaleDialog} products={data.products} categories={data.categories} activeSession={data.activeSession} />
 
 <Dialog bind:open={showOpenDialog}>
 	<DialogContent>

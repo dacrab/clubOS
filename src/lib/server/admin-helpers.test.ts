@@ -10,12 +10,12 @@ vi.mock("#lib/db/client.js", () => ({
 	}),
 }));
 
-import type { MemberRole } from "#lib/types/database.js";
-import { canAssign, requireAdmin as rawRequireAdmin } from "./admin-helpers";
+import { canAssign, requireAdmin } from "./admin-helpers";
 
-const requireAdmin = rawRequireAdmin as (
-	userId: string | null,
-) => Promise<{ tenantId: string; callerRole: MemberRole } | Response>;
+function responseOf(result: Awaited<ReturnType<typeof requireAdmin>>): Response {
+	if (!(result instanceof Response)) throw new Error("expected a Response");
+	return result;
+}
 
 describe("canAssign", () => {
 	it("allows when target is undefined", () => {
@@ -45,14 +45,14 @@ describe("canAssign", () => {
 
 describe("requireAdmin", () => {
 	it("returns 401 for null userId", async () => {
-		const result = await requireAdmin(null);
+		const result = responseOf(await requireAdmin(null));
 		expect(result).toBeInstanceOf(Response);
-		expect((result as Response).status).toBe(401);
+		expect(result.status).toBe(401);
 	});
 
 	it("returns 403 when user has no membership", async () => {
-		const result = await requireAdmin("non-existent");
+		const result = responseOf(await requireAdmin("non-existent"));
 		expect(result).toBeInstanceOf(Response);
-		expect((result as Response).status).toBe(403);
+		expect(result.status).toBe(403);
 	});
 });

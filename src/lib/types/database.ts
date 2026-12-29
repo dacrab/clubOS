@@ -44,7 +44,6 @@ export const DB_ACTIONS = [
 ] as const;
 export type DbAction = (typeof DB_ACTIONS)[number];
 
-export const USERS_PER_PAGE = 200;
 export const TRIAL_DAYS = 14;
 export const DEFAULT_TIMEZONE = "Europe/Athens";
 export const DAY_MS = 86_400_000;

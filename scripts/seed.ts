@@ -4,20 +4,18 @@
  * Requires DATABASE_URL and SEED_PASSWORD (CLERK_SECRET_KEY optional).
  */
 
-import { sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { z } from "zod";
-import { categories } from "../src/lib/db/schema/categories";
-import { facilities } from "../src/lib/db/schema/facilities";
-import { memberships } from "../src/lib/db/schema/memberships";
-import { products } from "../src/lib/db/schema/products";
-import { subscriptions } from "../src/lib/db/schema/subscriptions";
-import { tenants } from "../src/lib/db/schema/tenants";
-import { users } from "../src/lib/db/schema/users";
-import { DAY_MS } from "../src/lib/types/database";
-
-// ─── Env validation ───
+import { categories } from "../src/lib/db/schema/categories.js";
+import { facilities } from "../src/lib/db/schema/facilities.js";
+import { memberships } from "../src/lib/db/schema/memberships.js";
+import { products } from "../src/lib/db/schema/products.js";
+import { subscriptions } from "../src/lib/db/schema/subscriptions.js";
+import { tenants } from "../src/lib/db/schema/tenants.js";
+import { users } from "../src/lib/db/schema/users.js";
+import { DAY_MS, TRIAL_DAYS } from "../src/lib/types/database.js";
 
 const SeedEnvSchema = z.object({
 	DATABASE_URL: z
@@ -39,8 +37,6 @@ const { DATABASE_URL, SEED_PASSWORD: PASSWORD } = seedEnv.data;
 
 const client = postgres(DATABASE_URL, { prepare: false });
 const db = drizzle(client);
-
-// ─── Clerk Admin Client (optional) ───
 
 async function createClerkUser(email: string, password: string, name: string): Promise<string> {
 	const key = process.env["CLERK_SECRET_KEY"];
@@ -75,8 +71,6 @@ async function createClerkUser(email: string, password: string, name: string): P
 	return data.id;
 }
 
-// ─── Seed data ───
-
 const USERS = [
 	{ email: "owner@clubos.app", name: "Demo Owner", role: "owner" as const },
 	{ email: "admin@clubos.app", name: "Demo Admin", role: "admin" as const },
@@ -100,8 +94,6 @@ const PRODUCTS: { name: string; price: number; cat: Category; stock?: number }[]
 	{ name: "Πορτοκαλάδα", price: 2.0, cat: "Αναψυκτικά", stock: 30 },
 ];
 
-// ─── Helpers ───
-
 function step(msg: string): void {
 	console.log(`  ✓ ${msg}`);
 }
@@ -110,12 +102,9 @@ function warn(msg: string): void {
 	console.warn(`  ⚠ ${msg}`);
 }
 
-// ─── Seed ───
-
 async function seed(): Promise<void> {
 	console.log("\n🌱 Seeding ClubOS...\n");
 
-	// ── Tenant ──
 	const [tenant] = await db
 		.insert(tenants)
 		.values({ name: "Demo Club", slug: "demo-club", settings: { currency_code: "EUR" } })
@@ -123,8 +112,7 @@ async function seed(): Promise<void> {
 		.returning();
 	if (!tenant) throw new Error("Tenant insert returned no row");
 
-	// ── Subscription ──
-	const trialEnd = new Date(Date.now() + 14 * DAY_MS);
+	const trialEnd = new Date(Date.now() + TRIAL_DAYS * DAY_MS);
 	await db
 		.insert(subscriptions)
 		.values({
@@ -139,7 +127,6 @@ async function seed(): Promise<void> {
 			set: { status: "trialing", trialEnd, currentPeriodEnd: trialEnd },
 		});
 
-	// ── Facility ──
 	const [facility] = await db
 		.insert(facilities)
 		.values({ tenantId: tenant.id, name: "Main Facility" })
@@ -149,7 +136,6 @@ async function seed(): Promise<void> {
 
 	step("Tenant + Subscription + Facility");
 
-	// ── Users ──
 	let ownerId: string | undefined;
 
 	for (const u of USERS) {
@@ -174,9 +160,11 @@ async function seed(): Promise<void> {
 			.select({ id: memberships.id })
 			.from(memberships)
 			.where(
-				facilityId
-					? sql`user_id = ${userId} AND tenant_id = ${tenant.id} AND facility_id = ${facilityId}`
-					: sql`user_id = ${userId} AND tenant_id = ${tenant.id} AND facility_id IS NULL`,
+				and(
+					eq(memberships.userId, userId),
+					eq(memberships.tenantId, tenant.id),
+					facilityId ? eq(memberships.facilityId, facilityId) : isNull(memberships.facilityId),
+				),
 			)
 			.limit(1);
 
@@ -194,7 +182,6 @@ async function seed(): Promise<void> {
 	if (!ownerId) throw new Error("Owner user not created — cannot seed products");
 	step("Users (4)");
 
-	// ── Categories ──
 	const catRows = await db
 		.insert(categories)
 		.values(CATEGORIES.map((name) => ({ facilityId: facility.id, name })))
@@ -209,7 +196,6 @@ async function seed(): Promise<void> {
 	};
 	step("Categories (3)");
 
-	// ── Products ──
 	await db
 		.insert(products)
 		.values(

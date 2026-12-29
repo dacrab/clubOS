@@ -14,35 +14,33 @@ const getNestedValue = (obj: Record<string, unknown>, path: string): string => {
 	return typeof result === "string" ? result : path;
 };
 
-function createI18n(): {
-	readonly locale: Locale;
-	setLocale: (l: Locale) => void;
-	t: (key: string) => string;
-} {
-	let locale = $state<Locale>("en");
+let locale = $state<Locale>("en");
 
-	if (browser) {
-		const saved = localStorage.getItem("locale");
-		if (saved === "en" || saved === "el") locale = saved;
-	}
-
-	return {
-		get locale() {
-			return locale;
-		},
-		setLocale(l: Locale) {
-			locale = l;
-			if (browser) {
-				localStorage.setItem("locale", l);
-				document.documentElement.setAttribute("lang", l);
-			}
-		},
-		t(key: string) {
-			return getNestedValue(translations[locale], key);
-		},
-	};
+if (browser) {
+	const saved = localStorage.getItem("locale");
+	const initial: Locale = saved === "el" ? "el" : "en";
+	locale = initial;
+	document.documentElement.setAttribute("lang", initial);
 }
 
-export const i18n = createI18n();
+export const i18n = {
+	get locale() {
+		return locale;
+	},
+	setLocale(l: Locale) {
+		locale = l;
+		if (browser) {
+			localStorage.setItem("locale", l);
+			document.documentElement.setAttribute("lang", l);
+		}
+	},
+	t(key: string, params?: Record<string, string | number>) {
+		const value = getNestedValue(translations[locale], key);
+		if (!params) return value;
+		return value.replace(/\{(\w+)\}/g, (match, name: string) =>
+			name in params ? String(params[name]) : match,
+		);
+	},
+};
 
 export const { t } = i18n;

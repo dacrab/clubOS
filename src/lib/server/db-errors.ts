@@ -8,18 +8,29 @@ interface MappedDbError {
 interface PgErrorFields {
 	code: string;
 	constraint?: string;
+	message?: string;
+}
+
+function stringField(record: Record<string, unknown>, key: string): string | undefined {
+	const value = record[key];
+	return typeof value === "string" ? value : undefined;
+}
+
+function errorFieldsFromRecord(code: string, record: Record<string, unknown>): PgErrorFields {
+	const fields: PgErrorFields = { code };
+	const constraint = stringField(record, "constraint_name") ?? stringField(record, "constraint");
+	const message = stringField(record, "message");
+	if (constraint !== undefined) fields.constraint = constraint;
+	if (message !== undefined) fields.message = message;
+	return fields;
 }
 
 /** Walk drizzle/postgres error cause chains to find PostgreSQL error fields. */
 function pgErrorFields(err: unknown): PgErrorFields | null {
 	let current: unknown = err;
 	for (let depth = 0; depth < 5 && isRecord(current); depth++) {
-		const code = current["code"];
-		if (typeof code === "string") {
-			const raw = current["constraint_name"] ?? current["constraint"];
-			const constraint = typeof raw === "string" ? raw : undefined;
-			return constraint ? { code, constraint } : { code };
-		}
+		const code = stringField(current, "code");
+		if (code !== undefined) return errorFieldsFromRecord(code, current);
 		current = current["cause"];
 	}
 	return null;
@@ -89,6 +100,8 @@ export function mapDbError(err: unknown): MappedDbError | null {
 			return { status: 400, message: "Missing required field" };
 		case "22P02":
 			return { status: 400, message: "Invalid identifier" };
+		case "22023":
+			return { status: 400, message: fields.message || "Invalid request" };
 		default:
 			return null;
 	}

@@ -112,6 +112,7 @@ export function toIso(value: unknown): string | null {
 	return Number.isNaN(ms) ? null : new Date(ms).toISOString();
 }
 
+/** Whether a subscription grants access: active/trialing and within its period or trial window. */
 export function isActive(sub: typeof subscriptions.$inferSelect | null): boolean {
 	if (!sub) return false;
 	if (sub.status !== "trialing" && sub.status !== "active") return false;

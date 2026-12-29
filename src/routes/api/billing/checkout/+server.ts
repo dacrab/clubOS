@@ -1,5 +1,6 @@
 import { clerkClient } from "svelte-clerk/server";
-import { PLANS_META } from "#lib/config/plans.js";
+import { isAdminRole } from "#lib/config/auth.js";
+import { findPlanById } from "#lib/config/plans.js";
 import { CheckoutBodySchema } from "#lib/schemas.js";
 import { resolveUserContext } from "#lib/server/auth.js";
 import { createCheckout } from "#lib/server/polar.js";
@@ -12,35 +13,28 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 
 	const parsed = CheckoutBodySchema.safeParse(await request.json().catch(() => ({})));
 	if (!parsed.success) return Response.json({ error: "Invalid request body" }, { status: 400 });
-	const { planId } = parsed.data;
 
-	const plan = PLANS_META.find((p) => p.id === planId);
+	const plan = findPlanById(parsed.data.planId);
 	if (!plan) return Response.json({ error: "Invalid plan" }, { status: 400 });
 
 	const ctx = await resolveUserContext(userId);
-	const role = ctx.membership?.role;
-
-	if (!ctx.membership || (role !== "owner" && role !== "admin"))
+	if (!(ctx.membership && isAdminRole(ctx.membership.role)))
 		return Response.json({ error: "Forbidden" }, { status: 403 });
 
-	const tenantId = ctx.membership.tenantId;
+	// Checkout still works without a prefilled customer email.
+	const email = await clerkClient.users
+		.getUser(userId)
+		.then((user) => user.emailAddresses[0]?.emailAddress ?? "")
+		.catch(() => "");
 
 	try {
-		let email = "";
-		try {
-			const clerkUser = await clerkClient.users.getUser(userId);
-			email = clerkUser.emailAddresses[0]?.emailAddress ?? "";
-		} catch {
-			// Checkout still works without a prefilled customer email.
-		}
-
 		// Configured ORIGIN wins; otherwise the request URL (never raw headers).
 		const base = ORIGIN || url.origin;
 		const checkout = await createCheckout({
 			productId: plan.productId,
 			email,
 			userId,
-			tenantId,
+			tenantId: ctx.membership.tenantId,
 			successUrl: `${base}/api/billing/success?checkout_id={CHECKOUT_ID}`,
 			cancelUrl: `${base}/billing`,
 		});

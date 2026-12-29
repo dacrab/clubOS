@@ -12,15 +12,11 @@ interface Hit {
 	count: number;
 	resetAt: number;
 }
-interface RateLimitStore {
-	hit(key: string, windowMs: number): Promise<Hit>;
-}
 
 const memStore = new Map<string, Hit>();
 let lastCleanup = Date.now();
 
-function cleanupMemory() {
-	const now = Date.now();
+function cleanupMemory(now: number) {
 	if (now - lastCleanup < 60_000) return;
 	lastCleanup = now;
 	for (const [key, entry] of memStore) {
@@ -28,89 +24,76 @@ function cleanupMemory() {
 	}
 }
 
-const memoryStore: RateLimitStore = {
-	async hit(key, windowMs) {
-		cleanupMemory();
-		const now = Date.now();
-		const entry = memStore.get(key);
-		if (!entry || now > entry.resetAt) {
-			const fresh = { count: 1, resetAt: now + windowMs };
-			memStore.set(key, fresh);
-			return fresh;
-		}
-		entry.count += 1;
-		return entry;
-	},
-};
+async function hitMemory(key: string, windowMs: number): Promise<Hit> {
+	const now = Date.now();
+	cleanupMemory(now);
+	const entry = memStore.get(key);
+	if (!entry || now > entry.resetAt) {
+		const fresh = { count: 1, resetAt: now + windowMs };
+		memStore.set(key, fresh);
+		return fresh;
+	}
+	entry.count += 1;
+	return entry;
+}
 
 let upstashWarned = false;
 
 function warnOnce(message: string, err: unknown) {
 	if (upstashWarned) return;
 	upstashWarned = true;
-	// biome-ignore lint/suspicious/noConsole: intentional one-time server diagnostic when rate limiting fails open
-	console.warn(`rate-limiter: ${message}, failing open to memory`, err);
+	const detail = err instanceof Error ? err.message : String(err);
+	process.emitWarning(`rate-limiter: ${message}, failing open to memory (${detail})`);
 }
 
-async function upstashPipeline(commands: string[][]): Promise<unknown[]> {
+async function hitUpstash(key: string, windowMs: number): Promise<Hit> {
+	const now = Date.now();
 	const res = await fetch(`${UPSTASH_REDIS_REST_URL}/pipeline`, {
 		method: "POST",
 		headers: {
 			authorization: `Bearer ${UPSTASH_REDIS_REST_TOKEN}`,
 			"content-type": "application/json",
 		},
-		body: JSON.stringify(commands),
+		body: JSON.stringify([
+			["INCR", key],
+			["EXPIRE", key, String(Math.ceil(windowMs / 1000)), "NX"],
+			["PTTL", key],
+		]),
 	});
 	if (!res.ok) throw new Error(`Upstash REST ${res.status}`);
 	const body: unknown = await res.json();
 	if (!Array.isArray(body)) throw new Error("Upstash REST: unexpected body");
-	return body.map((r) => (isRecord(r) ? r["result"] : undefined));
+	const results = body.map((r) => (isRecord(r) ? r["result"] : undefined));
+	const count = Number(results[0] ?? 0);
+	const pttl = Number(results[2] ?? -1);
+	return { count, resetAt: pttl > 0 ? now + pttl : now + windowMs };
 }
 
-const upstashStore: RateLimitStore = {
-	async hit(key, windowMs) {
-		const now = Date.now();
-		const results = await upstashPipeline([
-			["INCR", key],
-			["EXPIRE", key, String(Math.ceil(windowMs / 1000)), "NX"],
-			["PTTL", key],
-		]);
-		const count = Number(results[0] ?? 0);
-		const pttl = Number(results[2] ?? -1);
-		return { count, resetAt: pttl > 0 ? now + pttl : now + windowMs };
-	},
-};
-
-function getStore(): RateLimitStore {
+async function hit(key: string, windowMs: number): Promise<Hit> {
 	if (UPSTASH_REDIS_REST_URL && UPSTASH_REDIS_REST_TOKEN) {
-		return {
-			hit: async (key, windowMs) => {
-				try {
-					return await upstashStore.hit(key, windowMs);
-				} catch (err) {
-					warnOnce("Upstash unavailable", err);
-					return memoryStore.hit(key, windowMs);
-				}
-			},
-		};
+		try {
+			return await hitUpstash(key, windowMs);
+		} catch (err) {
+			warnOnce("Upstash unavailable", err);
+		}
 	}
-	return memoryStore;
+	return hitMemory(key, windowMs);
 }
 
-const TIERS = [
-	{ limit: 30, windowMs: 10_000, label: "burst" },
-	{ limit: 200, windowMs: 60_000, label: "minute" },
-] as const;
+const TIERS = {
+	burst: { limit: 30, windowMs: 10_000 },
+	minute: { limit: 200, windowMs: 60_000 },
+} as const;
 
 export async function checkRateLimit(
 	key: string,
 	tier: "burst" | "minute" = "burst",
 ): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
-	const cfg = TIERS.find((t) => t.label === tier) ?? TIERS[0];
-	const { count, resetAt } = await getStore().hit(`${tier}:${key}`, cfg.windowMs);
+	const { limit, windowMs } = TIERS[tier];
+	const { count, resetAt } = await hit(`${tier}:${key}`, windowMs);
 	return {
-		allowed: count <= cfg.limit,
-		remaining: Math.max(0, cfg.limit - count),
+		allowed: count <= limit,
+		remaining: Math.max(0, limit - count),
 		resetAt,
 	};
 }

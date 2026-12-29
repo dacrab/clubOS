@@ -41,5 +41,7 @@ export const registerSessions = pgTable(
 			sql`${table.expectedCash} IS NULL OR ${table.expectedCash} >= 0`,
 		),
 		index("register_sessions_facility_created_idx").on(table.facilityId, table.createdAt),
+		index("register_sessions_opened_by_idx").on(table.openedBy),
+		index("register_sessions_closed_by_idx").on(table.closedBy),
 	],
 );

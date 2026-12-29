@@ -27,6 +27,7 @@
 		"scripts",
 		"vite.config.ts",
 		"drizzle.config.ts",
-		"vitest.setup.ts"
+		"vitest.setup.ts",
+		"vitest.config.ts"
 	]
 }

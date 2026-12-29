@@ -7,13 +7,6 @@ const { mockResolveUserContext, mockGetDb } = vi.hoisted(() => ({
 
 vi.mock("#lib/server/auth.js", () => ({
 	resolveUserContext: mockResolveUserContext,
-	EMPTY_CTX: {
-		membership: null,
-		profile: null,
-		tenant: null,
-		subscription: null,
-		activeSession: null,
-	},
 }));
 vi.mock("#lib/db/client.js", () => ({ getDb: mockGetDb }));
 
@@ -23,6 +16,7 @@ import { POST } from "./+server";
 const userCtx = (
 	membership: { role: MemberRole; facilityId: string | null } | null,
 ): App.UserContext => ({
+	facilityIds: membership ? [membership.facilityId ?? "f1"] : [],
 	membership: membership ? { ...membership, tenantId: "t1" } : null,
 	profile: null,
 	tenant: { settings: {} },

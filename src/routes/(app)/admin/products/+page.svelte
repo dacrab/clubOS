@@ -1,5 +1,5 @@
 <script lang="ts">
-import { AlertTriangle, FolderTree, Package, Pencil, Plus, Trash2 } from "@lucide/svelte";
+import { FolderTree, Package, Pencil, Plus, Trash2, TriangleAlert } from "@lucide/svelte";
 import ImageUpload from "#lib/components/image-upload.svelte";
 import EmptyState from "#lib/components/layout/empty-state.svelte";
 import PageHeader from "#lib/components/layout/page-header.svelte";
@@ -15,13 +15,12 @@ import Select from "#lib/components/ui/select/select.svelte";
 import SelectContent from "#lib/components/ui/select/select-content.svelte";
 import SelectItem from "#lib/components/ui/select/select-item.svelte";
 import SelectTrigger from "#lib/components/ui/select/select-trigger.svelte";
-import Table, {
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "#lib/components/ui/table/table.svelte";
+import Table from "#lib/components/ui/table/table.svelte";
+import TableBody from "#lib/components/ui/table/table-body.svelte";
+import TableCell from "#lib/components/ui/table/table-cell.svelte";
+import TableHead from "#lib/components/ui/table/table-head.svelte";
+import TableHeader from "#lib/components/ui/table/table-header.svelte";
+import TableRow from "#lib/components/ui/table/table-row.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import { settings } from "#lib/state/settings.svelte.js";
 import type { CategoryPartial, Product, ProductForm } from "#lib/types/database.js";
@@ -45,8 +44,6 @@ const blankCategory = (): { name: string; description: string; parentId: string 
 	parentId: "",
 });
 
-let searchQuery = $state("");
-
 let productOpen = $state(false);
 let editingProduct = $state<Product | null>(null);
 let productForm = $state<ProductForm>(blankProduct());
@@ -62,13 +59,6 @@ let deleteOpen = $state(false);
 let deleteCatTarget = $state<CategoryPartial | null>(null);
 let deleteCatOpen = $state(false);
 
-const filtered = $derived(
-	searchQuery
-		? data.paginatedProducts.filter((p: Product) =>
-				p.name.toLowerCase().includes(searchQuery.toLowerCase()),
-			)
-		: data.paginatedProducts,
-);
 const getCategoryName = (id: string | null): string =>
 	id ? (data.categories.find((c: CategoryPartial) => c.id === id)?.name ?? "-") : "-";
 const getStockBadge = (
@@ -115,7 +105,6 @@ function openCategoryEdit(cat: CategoryPartial): void {
 }
 
 async function saveProduct(): Promise<void> {
-	if (!(data.user.facilityId && data.user.id)) return;
 	savingProduct = true;
 	const payload = {
 		name: productForm.name,
@@ -131,14 +120,12 @@ async function saveProduct(): Promise<void> {
 		} else {
 			await apiVoid("products.insert", { data: payload });
 		}
-		return {};
 	});
 	if (ok) productOpen = false;
 	savingProduct = false;
 }
 
 async function saveCategory(): Promise<void> {
-	if (!data.user.facilityId) return;
 	savingCategory = true;
 	const payload = {
 		name: categoryForm.name,
@@ -151,7 +138,6 @@ async function saveCategory(): Promise<void> {
 		} else {
 			await apiVoid("categories.insert", { data: payload });
 		}
-		return {};
 	});
 	if (ok) categoryOpen = false;
 	savingCategory = false;
@@ -162,7 +148,6 @@ async function confirmDeleteProduct(): Promise<void> {
 	const target = deleteTarget;
 	const ok = await runCrud(async () => {
 		await apiVoid("products.delete", { filter: { id: target.id } });
-		return {};
 	});
 	if (ok) deleteOpen = false;
 }
@@ -171,7 +156,6 @@ async function confirmDeleteCategory(): Promise<void> {
 	const target = deleteCatTarget;
 	const ok = await runCrud(async () => {
 		await apiVoid("categories.delete", { filter: { id: target.id } });
-		return {};
 	});
 	if (ok) deleteCatOpen = false;
 }
@@ -189,7 +173,7 @@ async function confirmDeleteCategory(): Promise<void> {
 		<Card class="border-amber-500 bg-amber-50 dark:bg-amber-950/20 p-4">
 			<div class="flex-center gap-3">
 				<div class="flex-center justify-center w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/50">
-					<AlertTriangle class="icon-md text-amber-600" />
+					<TriangleAlert class="icon-md text-amber-600" />
 				</div>
 				<div class="flex-1">
 					<p class="font-semibold text-amber-800 dark:text-amber-200">{t("products.lowStockAlert")}</p>
@@ -199,9 +183,11 @@ async function confirmDeleteCategory(): Promise<void> {
 		</Card>
 	{/if}
 
-	<Input placeholder={t("common.search")} bind:value={searchQuery} class="max-w-sm" />
+	<form method="GET" class="max-w-sm">
+		<Input name="search" placeholder={t("common.search")} value={data.search} />
+	</form>
 
-	{#if filtered.length === 0}
+	{#if data.paginatedProducts.length === 0}
 		<Card class="p-6">
 			<EmptyState title={t("products.empty.title")} description={t("products.empty.description")} icon={Package}>
 				{#snippet actions()}<Button onclick={openProductCreate}><Plus class="mr-2 icon-sm" />{t("products.addProduct")}</Button>{/snippet}
@@ -218,7 +204,7 @@ async function confirmDeleteCategory(): Promise<void> {
 					<TableHead class="w-24">{t("common.actions")}</TableHead>
 				</TableRow></TableHeader>
 				<TableBody>
-					{#each filtered as product (product.id)}
+					{#each data.paginatedProducts as product (product.id)}
 						{@const badge = getStockBadge(product.stockQuantity)}
 						<TableRow>
 							<TableCell class="font-medium">{product.name}</TableCell>

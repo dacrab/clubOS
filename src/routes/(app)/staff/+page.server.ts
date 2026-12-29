@@ -1,16 +1,15 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
-import { categories } from "#lib/db/schema/categories.js";
+import { categories, categoryListColumns } from "#lib/db/schema/categories.js";
 import { orders } from "#lib/db/schema/orders.js";
 import { products } from "#lib/db/schema/products.js";
 import { loadOrderViews } from "#lib/server/order-views.js";
-import { facilityFilter, resolveFacilityIds } from "#lib/server/scope.js";
+import { facilityFilter } from "#lib/server/scope.js";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ parent }) => {
-	const { user, activeSession } = await parent();
+	const { facilityIds: fids, activeSession } = await parent();
 	const db = getDb();
-	const fids = await resolveFacilityIds({ tenantId: user.tenantId, facilityId: user.facilityId });
 
 	const [recentOrdersResult, sessionSalesResult, productsResult, categoriesResult] =
 		await Promise.all([
@@ -34,12 +33,7 @@ export const load: PageServerLoad = async ({ parent }) => {
 				.where(facilityFilter(products.facilityId, fids))
 				.orderBy(products.name),
 			db
-				.select({
-					id: categories.id,
-					name: categories.name,
-					parentId: categories.parentId,
-					description: categories.description,
-				})
+				.select(categoryListColumns)
 				.from(categories)
 				.where(facilityFilter(categories.facilityId, fids))
 				.orderBy(categories.name),

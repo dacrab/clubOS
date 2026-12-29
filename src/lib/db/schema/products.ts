@@ -30,7 +30,6 @@ export const products = pgTable(
 		stockQuantity: integer("stock_quantity").notNull().default(0),
 		trackInventory: boolean("track_inventory").notNull().default(true),
 		imageUrl: text("image_url"),
-		searchVector: text("search_vector"),
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 		createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -47,5 +46,9 @@ export const products = pgTable(
 		check("products_stock_non_negative", sql`${table.stockQuantity} >= 0`),
 		index("products_facility_category_idx").on(table.facilityId, table.categoryId),
 		index("products_created_by_idx").on(table.createdBy),
+		index("products_low_stock_idx")
+			.on(table.facilityId, table.stockQuantity)
+			.where(sql`track_inventory = true`),
+		index("products_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
 	],
 );

@@ -4,7 +4,8 @@ import EmptyState from "#lib/components/layout/empty-state.svelte";
 import PageHeader from "#lib/components/layout/page-header.svelte";
 import Badge from "#lib/components/ui/badge/badge.svelte";
 import Button from "#lib/components/ui/button/button.svelte";
-import Card, { CardContent } from "#lib/components/ui/card/card.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
 import ConfirmDelete from "#lib/components/ui/confirm-delete/confirm-delete.svelte";
 import FormDialog from "#lib/components/ui/form-dialog/form-dialog.svelte";
 import Input from "#lib/components/ui/input/input.svelte";
@@ -13,13 +14,12 @@ import Select from "#lib/components/ui/select/select.svelte";
 import SelectContent from "#lib/components/ui/select/select-content.svelte";
 import SelectItem from "#lib/components/ui/select/select-item.svelte";
 import SelectTrigger from "#lib/components/ui/select/select-trigger.svelte";
-import Table, {
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "#lib/components/ui/table/table.svelte";
+import Table from "#lib/components/ui/table/table.svelte";
+import TableBody from "#lib/components/ui/table/table-body.svelte";
+import TableCell from "#lib/components/ui/table/table-cell.svelte";
+import TableHead from "#lib/components/ui/table/table-head.svelte";
+import TableHeader from "#lib/components/ui/table/table-header.svelte";
+import TableRow from "#lib/components/ui/table/table-row.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import {
 	MEMBER_ROLES,

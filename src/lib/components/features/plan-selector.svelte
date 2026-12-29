@@ -1,12 +1,11 @@
 <script lang="ts">
-import { Building2, Check, Loader2, Users, Zap } from "@lucide/svelte";
+import { Building2, Check, LoaderCircle, Users, Zap } from "@lucide/svelte";
 import Button from "#lib/components/ui/button/button.svelte";
-import Card, {
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "#lib/components/ui/card/card.svelte";
+import Card from "#lib/components/ui/card/card.svelte";
+import CardContent from "#lib/components/ui/card/card-content.svelte";
+import CardDescription from "#lib/components/ui/card/card-description.svelte";
+import CardHeader from "#lib/components/ui/card/card-header.svelte";
+import CardTitle from "#lib/components/ui/card/card-title.svelte";
 import type { PlanData, PlanIcon, PlanId } from "#lib/config/plans.js";
 import { t } from "#lib/i18n/index.svelte.js";
 
@@ -46,7 +45,7 @@ let { plans, loading = false, selectedPlan = null, onSelect, variant = "grid" }:
 						{/each}
 					</ul>
 					<Button class="w-full" variant={plan.popular ? "default" : "outline"} onclick={() => onSelect(plan.id)} disabled={loading}>
-						{#if loading && selectedPlan === plan.id}<Loader2 class="mr-2 h-4 w-4 animate-spin" />{/if}
+						{#if loading && selectedPlan === plan.id}<LoaderCircle class="mr-2 h-4 w-4 animate-spin" />{/if}
 						{t("billing.subscribe")}
 					</Button>
 				</CardContent>

@@ -2,12 +2,11 @@ import { handleErrorWithSentry, sentryHandle } from "@sentry/sveltekit";
 import { redirect } from "@sveltejs/kit";
 import { type Handle, type HandleServerError, sequence } from "@sveltejs/kit/hooks";
 import { withClerkHandler } from "svelte-clerk/server";
-import { getHomeForRole } from "#lib/config/auth.js";
+import { getHomeForRole, hasRole } from "#lib/config/auth.js";
 import { resolveUserContext } from "#lib/server/auth.js";
 import { isActive } from "#lib/server/polar.js";
 import { checkRateLimit } from "#lib/server/rate-limiter.js";
 import type { MemberRole } from "#lib/types/database.js";
-import { isRecord } from "#lib/utils/helpers.js";
 
 const enableSentry = typeof process !== "undefined" && !process.env["VITEST"];
 
@@ -27,51 +26,35 @@ function classifyRoute(path: string): RouteAccess {
 }
 
 function requireRole(path: string, role: MemberRole | null): void {
-	const isAdmin = role === "owner" || role === "admin";
-	if (path.startsWith("/admin") && !isAdmin) throw redirect(307, getHomeForRole(role));
-	if (path.startsWith("/secretary") && !(isAdmin || role === "manager"))
+	if (path.startsWith("/admin") && !hasRole(role, "admin"))
+		throw redirect(307, getHomeForRole(role));
+	if (path.startsWith("/secretary") && !hasRole(role, "manager"))
 		throw redirect(307, getHomeForRole(role));
 }
 
-/**
- * svelte-clerk sets locals.auth to a function returning the request's auth object.
- * Narrow with runtime guards so a svelte-clerk upgrade that changes the shape
- * fails closed to signed-out rather than mistyping every downstream decision.
- */
-function readUserId(auth: unknown): string | null {
-	if (typeof auth !== "function") return null;
-	const result: unknown = auth();
-	if (!isRecord(result)) return null;
-	const userId = result["userId"];
-	return typeof userId === "string" ? userId : null;
-}
-
 const authHandle: Handle = async ({ event, resolve }) => {
-	const userId = readUserId(event.locals.auth);
+	const auth = event.locals.auth();
+	const userId = "userId" in auth && typeof auth.userId === "string" ? auth.userId : null;
 	event.locals.userId = userId;
 
 	const path = event.url.pathname;
 	const { isPublic, isAuthOnly } = classifyRoute(path);
 
-	let cached: App.UserContext | undefined;
-	const getCtx = async (uid: string): Promise<App.UserContext> => {
-		if (cached) return cached;
-		cached = await resolveUserContext(uid);
-		event.locals.userCtx = cached;
-		return cached;
+	const loadCtx = async (uid: string): Promise<App.UserContext> => {
+		const ctx = await resolveUserContext(uid);
+		event.locals.userCtx = ctx;
+		return ctx;
 	};
 
 	if (path === "/" && userId) {
-		const { membership } = await getCtx(userId);
-		if (membership?.role) {
-			throw redirect(307, getHomeForRole(membership.role));
-		}
+		const { membership } = await loadCtx(userId);
+		if (membership?.role) throw redirect(307, getHomeForRole(membership.role));
 	}
 
 	if (isPublic) return resolve(event);
 	if (!userId) throw redirect(307, "/");
 
-	const ctx = await getCtx(userId);
+	const ctx = await loadCtx(userId);
 	const role = ctx.membership?.role ?? null;
 	const tenantId = ctx.membership?.tenantId ?? null;
 

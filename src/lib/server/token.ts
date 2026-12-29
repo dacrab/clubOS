@@ -14,11 +14,13 @@ function sign(payload: string): string {
 	return createHmac("sha256", getSecret()).update(payload).digest("hex");
 }
 
+/** Create a signed, expiring token for a customer booking manage link. */
 export function generateBookingToken(bookingId: string, ttlMs: number = DEFAULT_TTL_MS): string {
 	const exp = Date.now() + ttlMs;
 	return `${exp}.${sign(`${bookingId}.${exp}`)}`;
 }
 
+/** Verify a booking token's signature and expiry; malformed tokens fail closed. */
 export function verifyBookingToken(bookingId: string, token: string): boolean {
 	try {
 		const dot = token.indexOf(".");

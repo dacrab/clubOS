@@ -36,7 +36,13 @@ export const categories = pgTable(
 			"categories_not_self_parent",
 			sql`${table.parentId} IS NULL OR ${table.parentId} <> ${table.id}`,
 		),
-		index("categories_parent_idx").on(table.parentId),
 		index("categories_facility_parent_idx").on(table.facilityId, table.parentId),
 	],
 );
+
+export const categoryListColumns = {
+	id: categories.id,
+	name: categories.name,
+	parentId: categories.parentId,
+	description: categories.description,
+};

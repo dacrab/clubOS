@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Home } from "@lucide/svelte";
+import { House } from "@lucide/svelte";
 import Button from "#lib/components/ui/button/button.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import { page } from "$app/state";
@@ -18,7 +18,7 @@ const isUnauthorized = $derived(page.status === 401 || page.status === 403);
 			{is404 ? t("errors.notFound.description") : isUnauthorized ? t("errors.unauthorized.description") : t("errors.generic.description")}
 		</p>
 		<Button href="/">
-			<Home class="mr-2 h-4 w-4" />
+			<House class="mr-2 h-4 w-4" />
 			{t("errors.goHome")}
 		</Button>
 	</div>

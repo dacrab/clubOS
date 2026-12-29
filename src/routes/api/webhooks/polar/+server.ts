@@ -1,43 +1,27 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { PLANS_META } from "#lib/config/plans.js";
+import { findPlanByProductId } from "#lib/config/plans.js";
 import { safeTenantId, toIso, upsertSubscription, validateStatus } from "#lib/server/polar.js";
 import { POLAR_WEBHOOK_SECRET } from "$app/env/private";
 import type { RequestHandler } from "./$types";
 
-const enc = new TextEncoder();
-const toHex = (buf: ArrayBuffer): string =>
-	Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
-
-function constantTimeEqual(a: string, b: string): boolean {
-	if (a.length !== b.length) return false;
-	let diff = 0;
-	for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-	return diff === 0;
-}
-
-async function verifySignature(payload: string, header: string, secret: string): Promise<boolean> {
+function verifySignature(payload: string, header: string, secret: string): boolean {
 	const parts: Record<string, string> = {};
 	for (const part of header.split(",")) {
 		const [key, ...rest] = part.split("=");
 		if (key) parts[key] = rest.join("=");
 	}
-	const { t: timestamp, v1: sig } = parts;
+	const timestamp = parts["t"];
+	const sig = parts["v1"];
 	if (!(timestamp && sig)) return false;
 	const ts = Number(timestamp);
 	if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) return false;
 
-	const key = await crypto.subtle.importKey(
-		"raw",
-		enc.encode(secret),
-		{ name: "HMAC", hash: "SHA-256" },
-		false,
-		["sign"],
-	);
-	const signed = await crypto.subtle.sign("HMAC", key, enc.encode(`${timestamp}.${payload}`));
-	return constantTimeEqual(toHex(signed), sig);
+	const expected = createHmac("sha256", secret).update(`${timestamp}.${payload}`).digest("hex");
+	const a = Buffer.from(expected);
+	const b = Buffer.from(sig);
+	return a.length === b.length && timingSafeEqual(a, b);
 }
-
-const ProductSchema = z.object({ id: z.string().nullish() });
 
 const EventDataSchema = z.object({
 	id: z.string().nullish(),
@@ -46,7 +30,7 @@ const EventDataSchema = z.object({
 	subscription_id: z.string().nullish(),
 	product_id: z.string().nullish(),
 	customer_metadata: z.unknown().optional(),
-	products: z.array(ProductSchema).optional(),
+	products: z.array(z.object({ id: z.string().nullish() })).optional(),
 	current_period_end: z.unknown().optional(),
 });
 
@@ -58,67 +42,21 @@ const EventSchema = z.object({
 });
 
 async function syncSubscription(
-	tenantId: string,
-	args: {
-		customerId?: string | undefined;
-		subscriptionId?: string | undefined;
-		status: string;
-		planName?: string | undefined;
-		currentPeriodEnd?: string | null | undefined;
-	},
+	data: EventData,
+	status: string,
+	subscriptionId: string,
+	productId?: string | null,
 ): Promise<void> {
+	const tenantId = safeTenantId(data.customer_metadata);
+	if (!tenantId) return;
 	await upsertSubscription({
 		tenantId,
-		customerId: args.customerId ?? "",
-		subscriptionId: args.subscriptionId ?? "",
-		status: validateStatus(args.status),
-		planName: args.planName ?? "Subscription",
-		currentPeriodEnd: args.currentPeriodEnd ?? null,
+		customerId: data.customer_id ?? "",
+		subscriptionId,
+		status: validateStatus(status),
+		planName: findPlanByProductId(productId)?.name ?? "Subscription",
+		currentPeriodEnd: toIso(data.current_period_end),
 		trialEnd: null,
-	});
-}
-
-async function handleCheckoutEvent(data: EventData): Promise<void> {
-	const status = data.status;
-	const subId = data.subscription_id;
-	if (!(status === "succeeded" && subId)) return;
-	const tenantId = safeTenantId(data.customer_metadata);
-	if (!tenantId) return;
-
-	const productId = data.products?.[0]?.id ?? null;
-	const plan = productId ? PLANS_META.find((p) => p.productId === productId) : undefined;
-	await syncSubscription(tenantId, {
-		customerId: data.customer_id ?? undefined,
-		subscriptionId: subId,
-		status: "active",
-		planName: plan?.name,
-		currentPeriodEnd: toIso(data.current_period_end),
-	});
-}
-
-async function handleSubscriptionUpdated(data: EventData): Promise<void> {
-	const tenantId = safeTenantId(data.customer_metadata);
-	if (!tenantId) return;
-
-	const productId = data.product_id;
-	const plan = productId ? PLANS_META.find((p) => p.productId === productId) : undefined;
-	await syncSubscription(tenantId, {
-		customerId: data.customer_id ?? undefined,
-		subscriptionId: data.id ?? undefined,
-		status: data.status ?? "active",
-		planName: plan?.name,
-		currentPeriodEnd: toIso(data.current_period_end),
-	});
-}
-
-async function handleSubscriptionCanceled(data: EventData): Promise<void> {
-	const tenantId = safeTenantId(data.customer_metadata);
-	if (!tenantId) return;
-
-	await syncSubscription(tenantId, {
-		customerId: data.customer_id ?? undefined,
-		subscriptionId: data.id ?? undefined,
-		status: "canceled",
 	});
 }
 
@@ -135,6 +73,22 @@ function parseEvent(body: string): { type: string | null; data: EventData } | nu
 	return { type: parsed.data.type ?? null, data: parsed.data.data ?? {} };
 }
 
+async function applyEvent(type: string | null, data: EventData): Promise<void> {
+	if (type === "checkout.created" || type === "checkout.updated") {
+		if (data.status === "succeeded" && data.subscription_id) {
+			await syncSubscription(data, "active", data.subscription_id, data.products?.[0]?.id ?? null);
+		}
+		return;
+	}
+
+	if (!data.id) return;
+	if (type === "subscription.active" || type === "subscription.updated") {
+		await syncSubscription(data, data.status ?? "active", data.id, data.product_id);
+	} else if (type === "subscription.canceled" || type === "subscription.revoked") {
+		await syncSubscription(data, "canceled", data.id);
+	}
+}
+
 export const POST: RequestHandler = async ({ request }) => {
 	const secret = POLAR_WEBHOOK_SECRET;
 	if (!secret) {
@@ -143,28 +97,12 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	const body = await request.text();
 	const sig = request.headers.get("webhook-signature") ?? "";
-	if (!(await verifySignature(body, sig, secret))) {
+	if (!verifySignature(body, sig, secret)) {
 		return Response.json({ error: "Invalid signature" }, { status: 400 });
 	}
 
-	// The signature is verified above; ack malformed bodies so Polar does not retry-loop.
 	const event = parseEvent(body);
-	if (!event) return Response.json({ received: true });
-
-	switch (event.type) {
-		case "checkout.created":
-		case "checkout.updated":
-			await handleCheckoutEvent(event.data);
-			break;
-		case "subscription.active":
-		case "subscription.updated":
-			await handleSubscriptionUpdated(event.data);
-			break;
-		case "subscription.canceled":
-		case "subscription.revoked":
-			await handleSubscriptionCanceled(event.data);
-			break;
-	}
+	if (event) await applyEvent(event.type, event.data);
 
 	return Response.json({ received: true });
 };

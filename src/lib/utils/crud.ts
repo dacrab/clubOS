@@ -2,13 +2,10 @@ import { toast } from "svelte-sonner";
 import { t } from "#lib/i18n/index.svelte.js";
 import { refreshAll } from "$app/navigation";
 
-type Result = { error?: unknown };
-
-export async function runCrud(fn: () => Result | Promise<Result | undefined>): Promise<boolean> {
+/** Run a mutation, toast success or the error message, and refresh page data. */
+export async function runCrud(fn: () => unknown | Promise<unknown>): Promise<boolean> {
 	try {
-		const result = await fn();
-		if (result?.error)
-			throw result.error instanceof Error ? result.error : new Error(String(result.error));
+		await fn();
 		toast.success(t("common.success"));
 		await refreshAll();
 		return true;

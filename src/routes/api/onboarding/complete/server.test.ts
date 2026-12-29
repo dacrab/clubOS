@@ -31,9 +31,9 @@ function makeReq(body: object, user?: MockUser) {
 	};
 }
 
-function selectMock(result: unknown) {
+function selectMock(result: unknown[]) {
 	qb.select.mockReturnValue({
-		from: () => ({ where: () => ({ limit: () => Promise.resolve(result as never[]) }) }),
+		from: () => ({ where: () => ({ limit: () => Promise.resolve(result) }) }),
 	});
 }
 
