@@ -2,7 +2,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
 import { categories, categoryListColumns } from "#lib/db/schema/categories.js";
 import { orders } from "#lib/db/schema/orders.js";
-import { products } from "#lib/db/schema/products.js";
+import { productSaleColumns, products } from "#lib/db/schema/products.js";
 import { loadOrderViews } from "#lib/server/order-views.js";
 import { facilityFilter } from "#lib/server/scope.js";
 import type { PageServerLoad } from "./$types";
@@ -28,7 +28,7 @@ export const load: PageServerLoad = async ({ parent }) => {
 						.where(eq(orders.sessionId, activeSession.id))
 				: [],
 			db
-				.select()
+				.select(productSaleColumns)
 				.from(products)
 				.where(facilityFilter(products.facilityId, fids))
 				.orderBy(products.name),

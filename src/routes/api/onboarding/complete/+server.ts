@@ -7,6 +7,7 @@ import { subscriptions } from "#lib/db/schema/subscriptions.js";
 import { tenants } from "#lib/db/schema/tenants.js";
 import { OnboardingBodySchema } from "#lib/schemas.js";
 import { mapDbError } from "#lib/server/db-errors.js";
+import { parseJsonBody } from "#lib/server/http.js";
 import { DAY_MS, DEFAULT_TIMEZONE, TRIAL_DAYS } from "#lib/types/database.js";
 import type { RequestHandler } from "./$types";
 
@@ -66,7 +67,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const userId = locals.userId;
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-	const parsed = OnboardingBodySchema.safeParse(await request.json().catch(() => ({})));
+	const parsed = OnboardingBodySchema.safeParse(await parseJsonBody(request));
 	if (!parsed.success) return Response.json({ error: "Missing required fields" }, { status: 400 });
 
 	const { tenant, facility, createTrial = true } = parsed.data;

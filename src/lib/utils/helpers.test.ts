@@ -6,6 +6,7 @@ import {
 	getBookingStatusBadgeVariant,
 	getRoleBadgeVariant,
 	shortId,
+	uuidPrefixRange,
 } from "./helpers";
 
 describe("getRoleBadgeVariant", () => {
@@ -52,6 +53,26 @@ describe("shortId", () => {
 describe("escapeLike", () => {
 	it("escapes SQL LIKE wildcards and backslashes", () => {
 		expect(escapeLike("50%_off\\")).toBe("50\\%\\_off\\\\");
+	});
+});
+
+describe("uuidPrefixRange", () => {
+	it("builds an inclusive range for a hex prefix", () => {
+		expect(uuidPrefixRange("abc")).toEqual({
+			lower: "abc00000-0000-0000-0000-000000000000",
+			upper: "abcfffff-ffff-ffff-ffff-ffffffffffff",
+		});
+	});
+
+	it("normalizes uppercase and dashes", () => {
+		const full = "12345678-1234-4321-abcd-1234567890ab";
+		expect(uuidPrefixRange(full.toUpperCase())).toEqual({ lower: full, upper: full });
+	});
+
+	it("rejects input that cannot match a UUID", () => {
+		expect(uuidPrefixRange("xyz")).toBeNull();
+		expect(uuidPrefixRange("   ")).toBeNull();
+		expect(uuidPrefixRange("a".repeat(33))).toBeNull();
 	});
 });
 

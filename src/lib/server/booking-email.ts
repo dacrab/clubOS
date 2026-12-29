@@ -1,6 +1,7 @@
 import { BookingConfirmBodySchema } from "#lib/schemas.js";
 import { getVerifiedBooking } from "#lib/server/booking-ownership.js";
 import { sendBookingEmail } from "#lib/server/email.js";
+import { parseJsonBody } from "#lib/server/http.js";
 import { ORIGIN } from "$app/env/private";
 
 export async function handleBookingEmail(
@@ -10,7 +11,7 @@ export async function handleBookingEmail(
 ): Promise<Response> {
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-	const parsed = BookingConfirmBodySchema.safeParse(await request.json().catch(() => ({})));
+	const parsed = BookingConfirmBodySchema.safeParse(await parseJsonBody(request));
 	if (!parsed.success) return Response.json({ error: "Missing booking id" }, { status: 400 });
 
 	const verified = await getVerifiedBooking(userId, parsed.data.id);

@@ -1,10 +1,10 @@
-import { and, desc, ilike, sql } from "drizzle-orm";
+import { and, desc, sql } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
 import { orders } from "#lib/db/schema/orders.js";
 import { loadOrderViews } from "#lib/server/order-views.js";
 import { PER_PAGE, pageCount, parsePageQuery } from "#lib/server/pagination.js";
 import { facilityFilter } from "#lib/server/scope.js";
-import { escapeLike } from "#lib/utils/helpers.js";
+import { uuidPrefixRange } from "#lib/utils/helpers.js";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ parent, url }) => {
@@ -14,9 +14,14 @@ export const load: PageServerLoad = async ({ parent, url }) => {
 
 	if (!fids.length) return { orders: [], page, totalPages: 0, search };
 
+	const prefix = search ? uuidPrefixRange(search) : null;
 	const whereClause = and(
 		facilityFilter(orders.facilityId, fids),
-		search ? ilike(sql`${orders.id}::text`, `${escapeLike(search)}%`) : undefined,
+		search
+			? prefix
+				? sql`${orders.id} >= ${prefix.lower}::uuid AND ${orders.id} <= ${prefix.upper}::uuid`
+				: sql`false`
+			: undefined,
 	);
 
 	const [countResult, ordersResult] = await Promise.all([

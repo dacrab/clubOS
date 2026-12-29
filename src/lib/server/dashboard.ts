@@ -1,10 +1,10 @@
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
 import { categories, categoryListColumns } from "#lib/db/schema/categories.js";
 import { memberships } from "#lib/db/schema/memberships.js";
 import { orderItems } from "#lib/db/schema/order-items.js";
 import { orders } from "#lib/db/schema/orders.js";
-import { products } from "#lib/db/schema/products.js";
+import { productSaleColumns, products } from "#lib/db/schema/products.js";
 import { loadOrderViews } from "#lib/server/order-views.js";
 import { type DataScope, facilityFilter, lowStockThreshold } from "#lib/server/scope.js";
 
@@ -40,7 +40,7 @@ export async function loadDashboard(scope: DataScope, fids: string[]) {
 		categorySales,
 	] = await Promise.all([
 		db
-			.select()
+			.select(productSaleColumns)
 			.from(products)
 			.where(facilityFilter(products.facilityId, fids))
 			.orderBy(products.name),
@@ -59,7 +59,7 @@ export async function loadDashboard(scope: DataScope, fids: string[]) {
 				and(
 					facilityFilter(orders.facilityId, fids),
 					gte(orders.createdAt, todayStart),
-					lte(orders.createdAt, todayEnd),
+					lt(orders.createdAt, todayEnd),
 				),
 			),
 		db
@@ -91,14 +91,15 @@ export async function loadDashboard(scope: DataScope, fids: string[]) {
 			.orderBy(desc(sql`SUM(${orderItems.quantity})`))
 			.limit(10),
 		db.execute<{ day: string; revenue: string }>(sql`
-			SELECT ${today} - generate_series(0, 6) AS day,
+			SELECT gs.d::date AS day,
 				COALESCE(SUM(o.total_amount), '0') AS revenue
-			FROM generate_series(0, 6) AS gs(d)
+			FROM generate_series(CURRENT_DATE - 6, CURRENT_DATE, interval '1 day') AS gs(d)
 			LEFT JOIN orders o
 				ON o.facility_id = ANY(${fids})
-				AND o.created_at::date = CURRENT_DATE - gs.d
-			GROUP BY day
-			ORDER BY day
+				AND o.created_at >= gs.d
+				AND o.created_at < gs.d + interval '1 day'
+			GROUP BY gs.d
+			ORDER BY gs.d
 		`),
 		db
 			.select()

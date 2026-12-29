@@ -5,6 +5,7 @@ const qb = vi.hoisted(() => ({
 	update: vi.fn(),
 	select: vi.fn(),
 	delete: vi.fn(),
+	transaction: vi.fn(),
 }));
 
 const { mockClerkCreateUser, mockClerkDeleteUser, mockClerkUpdateUser } = vi.hoisted(() => ({
@@ -49,9 +50,14 @@ function mockNoMembership() {
 	});
 }
 
+const limitResult = (rows: object[]) => ({
+	from: () => ({ where: () => ({ limit: () => Promise.resolve(rows) }) }),
+});
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	mockMembershipRow("owner");
+	qb.transaction.mockImplementation(async (cb: (tx: typeof qb) => unknown) => cb(qb));
 	qb.insert.mockReturnValue({
 		values: () => ({ onConflictDoNothing: () => Promise.resolve() }),
 	});
@@ -188,14 +194,33 @@ describe("PATCH /api/admin/users", () => {
 });
 
 describe("DELETE /api/admin/users", () => {
-	it("deletes user", async () => {
+	it("removes membership, global user, and Clerk account when it is the last membership", async () => {
 		mockClerkDeleteUser.mockResolvedValueOnce({ errors: undefined });
+		qb.select
+			.mockReturnValueOnce(limitResult([{ tenantId: "t1", role: "owner" }]))
+			.mockReturnValueOnce(limitResult([{ role: "staff" }]))
+			.mockReturnValueOnce(limitResult([]));
 		const res = await DELETE({
 			request: json({ id: "u2" }, "DELETE"),
 			locals: adminLocals,
 		} as Parameters<typeof POST>[0]);
 		expect(res.status).toBe(204);
 		expect(mockClerkDeleteUser).toHaveBeenCalledWith("u2");
+		expect(qb.delete).toHaveBeenCalledTimes(2);
+	});
+
+	it("keeps the global user and Clerk account when other memberships remain", async () => {
+		qb.select
+			.mockReturnValueOnce(limitResult([{ tenantId: "t1", role: "owner" }]))
+			.mockReturnValueOnce(limitResult([{ role: "staff" }]))
+			.mockReturnValueOnce(limitResult([{ id: "m2" }]));
+		const res = await DELETE({
+			request: json({ id: "u2" }, "DELETE"),
+			locals: adminLocals,
+		} as Parameters<typeof POST>[0]);
+		expect(res.status).toBe(204);
+		expect(mockClerkDeleteUser).not.toHaveBeenCalled();
+		expect(qb.delete).toHaveBeenCalledTimes(1);
 	});
 
 	it("returns 403 when caller has no membership", async () => {

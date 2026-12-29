@@ -24,6 +24,7 @@ import {
 } from "#lib/server/actions/sales.js";
 import { resolveUserContext } from "#lib/server/auth.js";
 import { mapDbError } from "#lib/server/db-errors.js";
+import { parseJsonBody } from "#lib/server/http.js";
 import type { DbAction, MemberRole } from "#lib/types/database.js";
 import type { RequestHandler } from "./$types";
 
@@ -55,8 +56,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!ctx.membership) return forbidden("No membership");
 	const { facilityId, role } = ctx.membership;
 
-	const body = await request.json().catch(() => null);
-	const parsed = DbRequestSchema.safeParse(body);
+	const parsed = DbRequestSchema.safeParse(await parseJsonBody(request));
 	if (!parsed.success) return Response.json({ error: "Invalid request" }, { status: 400 });
 	const { action, data, filter } = parsed.data;
 

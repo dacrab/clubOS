@@ -3,6 +3,7 @@ import { isAdminRole } from "#lib/config/auth.js";
 import { findPlanById } from "#lib/config/plans.js";
 import { CheckoutBodySchema } from "#lib/schemas.js";
 import { resolveUserContext } from "#lib/server/auth.js";
+import { parseJsonBody } from "#lib/server/http.js";
 import { createCheckout } from "#lib/server/polar.js";
 import { ORIGIN } from "$app/env/private";
 import type { RequestHandler } from "./$types";
@@ -11,7 +12,7 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
 	const userId = locals.userId;
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-	const parsed = CheckoutBodySchema.safeParse(await request.json().catch(() => ({})));
+	const parsed = CheckoutBodySchema.safeParse(await parseJsonBody(request));
 	if (!parsed.success) return Response.json({ error: "Invalid request body" }, { status: 400 });
 
 	const plan = findPlanById(parsed.data.planId);

@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "#lib/db/client.js";
+import { facilities } from "#lib/db/schema/facilities.js";
 import { memberships } from "#lib/db/schema/memberships.js";
 import { registerSessions } from "#lib/db/schema/register-sessions.js";
 import { subscriptions } from "#lib/db/schema/subscriptions.js";
@@ -41,17 +42,26 @@ export async function resolveUserContext(userId: string): Promise<App.UserContex
 	const memRow = mems[0];
 	if (!memRow) return EMPTY_CTX;
 
-	const fids = await resolveFacilityIds({
-		tenantId: memRow.tenantId,
-		facilityId: memRow.facilityId,
-	});
-	const activeSessions = fids.length
-		? await db
-				.select()
-				.from(registerSessions)
-				.where(and(inArray(registerSessions.facilityId, fids), isNull(registerSessions.closedAt)))
-				.limit(1)
-		: [];
+	const facilityIdsOfTenant = db
+		.select({ id: facilities.id })
+		.from(facilities)
+		.where(eq(facilities.tenantId, memRow.tenantId));
+	const activeSessionQuery = db
+		.select()
+		.from(registerSessions)
+		.where(
+			and(
+				memRow.facilityId
+					? eq(registerSessions.facilityId, memRow.facilityId)
+					: inArray(registerSessions.facilityId, facilityIdsOfTenant),
+				isNull(registerSessions.closedAt),
+			),
+		)
+		.limit(1);
+	const [fids, activeSessions] = await Promise.all([
+		resolveFacilityIds({ tenantId: memRow.tenantId, facilityId: memRow.facilityId }),
+		activeSessionQuery,
+	]);
 
 	const role = MEMBER_ROLES.includes(memRow.role) ? memRow.role : "staff";
 

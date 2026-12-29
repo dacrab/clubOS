@@ -49,6 +49,10 @@ export const DEFAULT_TIMEZONE = "Europe/Athens";
 export const DAY_MS = 86_400_000;
 
 export type Product = typeof products.$inferSelect;
+export type ProductSale = Pick<
+	Product,
+	"id" | "categoryId" | "name" | "price" | "stockQuantity" | "trackInventory"
+>;
 export type Booking = typeof bookings.$inferSelect;
 
 /** Persisted JSONB shape — keys are storage format, do not rename. */
@@ -114,7 +118,7 @@ export interface UserForm {
 }
 
 export interface CartItem {
-	product: Product;
+	product: ProductSale;
 	quantity: number;
 	isTreat: boolean;
 }

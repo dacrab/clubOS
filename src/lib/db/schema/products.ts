@@ -52,3 +52,12 @@ export const products = pgTable(
 		index("products_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
 	],
 );
+
+export const productSaleColumns = {
+	id: products.id,
+	categoryId: products.categoryId,
+	name: products.name,
+	price: products.price,
+	stockQuantity: products.stockQuantity,
+	trackInventory: products.trackInventory,
+};

@@ -21,7 +21,7 @@ import Input from "#lib/components/ui/input/input.svelte";
 import { t } from "#lib/i18n/index.svelte.js";
 import { OrderCreateResponseSchema, ProductSearchResponseSchema } from "#lib/schemas.js";
 import { settings as globalSettings } from "#lib/state/settings.svelte.js";
-import type { CartItem, CategoryPartial, Product } from "#lib/types/database.js";
+import type { CartItem, CategoryPartial, ProductSale } from "#lib/types/database.js";
 import { api } from "#lib/utils/api.js";
 import { fmtCurrency } from "#lib/utils/format.js";
 import { shortId } from "#lib/utils/helpers.js";
@@ -30,7 +30,7 @@ import { refreshAll } from "$app/navigation";
 
 type Props = {
 	open: boolean;
-	products: Product[];
+	products: ProductSale[];
 	categories?: CategoryPartial[];
 	activeSession: { id: string } | null;
 };
@@ -52,7 +52,7 @@ function close() {
 const COUPON_VALUE = $derived(globalSettings.current.coupons_value);
 const rootCategories = $derived(categories.filter((c) => !c.parentId));
 
-let searchResults = $state<Product[]>([]);
+let searchResults = $state<ProductSale[]>([]);
 
 $effect(() => {
 	const q = searchQuery.trim();
@@ -93,7 +93,7 @@ const total = $derived(Math.max(0, subtotal - discount));
 const treatCount = $derived(cart.reduce((s, i) => s + (i.isTreat ? i.quantity : 0), 0));
 const cartItemCount = $derived(cart.reduce((s, i) => s + i.quantity, 0));
 
-function addToCart(product: Product) {
+function addToCart(product: ProductSale) {
 	const existing = cart.find((i) => i.product.id === product.id && !i.isTreat);
 	if (existing) existing.quantity++;
 	else cart.push({ product, quantity: 1, isTreat: false });
