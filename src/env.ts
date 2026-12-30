@@ -18,6 +18,9 @@ const postgresUrl = z
 const optionalUrl = (schema: z.ZodString) => z.union([z.literal(""), schema]).optional();
 
 export const variables = defineEnvVars({
+	// Read by svelte-clerk through $app/env; SvelteKit 3 only exposes vars declared here.
+	PUBLIC_CLERK_PUBLISHABLE_KEY: { public: true, schema: z.string().optional() },
+	CLERK_SECRET_KEY: { schema: z.string().optional() },
 	PUBLIC_SENTRY_DSN: { public: true, schema: optionalUrl(httpUrl) },
 	PUBLIC_VERCEL_ENV: { public: true, schema: z.string().optional() },
 	PUBLIC_NODE_ENV: { public: true, schema: z.string().optional() },

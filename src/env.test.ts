@@ -22,6 +22,8 @@ describe("env schemas", () => {
 		expect(validate("UPSTASH_REDIS_REST_URL", "https://example.upstash.io")).toBe(true);
 		expect(validate("PUBLIC_SENTRY_DSN", "https://key@sentry.io/123")).toBe(true);
 		expect(validate("BOOKING_TOKEN_SECRET", "secret")).toBe(true);
+		expect(validate("PUBLIC_CLERK_PUBLISHABLE_KEY", "pk_test_abc")).toBe(true);
+		expect(validate("CLERK_SECRET_KEY", "sk_test_abc")).toBe(true);
 	});
 
 	it("rejects malformed URLs", () => {
